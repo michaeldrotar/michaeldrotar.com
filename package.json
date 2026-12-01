@@ -82,6 +82,7 @@
     "eslint-plugin-tsdoc": "^0.5.4",
     "postcss": "^8.5.32",
     "ajv@6": "^6.15.0",
-    "@next/eslint-plugin-next": "^15.5.28"
+    "@next/eslint-plugin-next": "^15.5.28",
+    "minimatch@>=7.0.0 <11.0.8": "11.0.8"
   }
 }
