@@ -83,6 +83,10 @@
     "postcss": "^8.5.32",
     "ajv@6": "^6.15.0",
     "@next/eslint-plugin-next": "^15.5.28",
-    "minimatch@>=7.0.0 <11.0.10": "11.0.10"
+    "minimatch@>=7.0.0 <11.0.10": "11.0.10",
+    "glob": "14.0.6",
+    "sucrase": "3.35.1",
+    "test-exclude": "8.0.0",
+    "rimraf": "6.1.5"
   }
 }
