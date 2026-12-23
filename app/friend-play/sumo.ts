@@ -1,31 +1,41 @@
 export type Role = 'host' | 'guest'
 export type Vector = { x: number; y: number }
-export type Dash = { id: number; direction: Vector }
-export type PlayerInput = { direction: Vector; dash?: Dash }
-type FighterFrame = Vector & { dashCooldown: number }
-type Body = FighterFrame & { vx: number; vy: number; lastDashId: number }
-type Fallen = Role | 'both' | null
+export type PlayerInput = number
 
+export const input = { left: 1, right: 2, up: 4, down: 8, dash: 16 }
+export const neutral = 0
+export const physicsStep = 1 / 120
 export const fieldHeight = 64
 export const boardSize = 48
 export const blockSize = 7
-export const dashRecharge = 0.9
-export const neutral: PlayerInput = { direction: { x: 0, y: 0 } }
 
-const dashDuration = 0.14
+const windupTicks = 12
+const windupSpeed = 15
+const dashSpeed = 78
+const fullDashDistance = 24.8
 const fallDuration = 1.2
+// Precomputed for one 120 Hz step so both peers use the same damping value.
+const damping = 0.9732801314671757
 const center = { x: 50, y: fieldHeight / 2 }
 
-export type RoundFrame = {
-  round: number
-  host: FighterFrame
-  guest: FighterFrame
-  countdown: number
-  fallen: Fallen
-  fall: number
+type Body = Vector & {
+  vx: number
+  vy: number
+  aimX: number
+  aimY: number
+  dashHeld: boolean
+  windup: number
+  burst: number
 }
 
-type Round = RoundFrame & { host: Body; guest: Body }
+export type Round = {
+  round: number
+  host: Body
+  guest: Body
+  countdown: number
+  fallen: Role | 'both' | null
+  fall: number
+}
 
 export function startRound(round = 1): Round {
   const spawn = (offset: number): Body => ({
@@ -33,8 +43,11 @@ export function startRound(round = 1): Round {
     y: center.y,
     vx: 0,
     vy: 0,
-    dashCooldown: 0,
-    lastDashId: -1,
+    aimX: 0,
+    aimY: 0,
+    dashHeld: false,
+    windup: 0,
+    burst: 0,
   })
 
   return {
@@ -47,30 +60,16 @@ export function startRound(round = 1): Round {
   }
 }
 
-export function roundFrame({
-  round,
-  host,
-  guest,
-  countdown,
-  fallen,
-  fall,
-}: Round): RoundFrame {
+export function copyRound(state: Round): Round {
+  return { ...state, host: { ...state.host }, guest: { ...state.guest } }
+}
+
+export function roundFrame(state: Round) {
   return {
-    round,
-    host: fighterFrame(host),
-    guest: fighterFrame(guest),
-    countdown: Math.ceil(countdown),
-    fallen,
-    fall: Math.min(1, fall / fallDuration),
+    ...copyRound(state),
+    countdown: Math.ceil(state.countdown),
+    fall: Math.min(1, state.fall / fallDuration),
   }
-}
-
-function fighterFrame({ x, y, dashCooldown }: Body): FighterFrame {
-  return { x, y, dashCooldown }
-}
-
-export function isDashing({ dashCooldown }: FighterFrame) {
-  return dashCooldown > dashRecharge - dashDuration
 }
 
 function drift(body: Body, seconds: number) {
@@ -78,34 +77,61 @@ function drift(body: Body, seconds: number) {
   body.y += body.vy * seconds
 }
 
-function accelerate(
-  body: Body,
-  { direction, dash }: PlayerInput,
-  seconds: number,
-) {
-  body.dashCooldown = Math.max(0, body.dashCooldown - seconds)
-  if (dash && dash.id > body.lastDashId) {
-    body.lastDashId = dash.id
-    const length = Math.hypot(dash.direction.x, dash.direction.y)
-    if (!body.dashCooldown && length) {
-      const impulse = 78 / length
-      body.vx += dash.direction.x * impulse
-      body.vy += dash.direction.y * impulse
-      body.dashCooldown = dashRecharge
-    }
-  }
-
-  const dashing = isDashing(body)
-  const acceleration =
-    ((dashing ? 28 : 120) * seconds) /
-    Math.max(1, Math.hypot(direction.x, direction.y))
-  const drag = Math.exp(-(dashing ? 1.4 : 3.25) * seconds)
-  body.vx = (body.vx + direction.x * acceleration) * drag
-  body.vy = (body.vy + direction.y * acceleration) * drag
-  drift(body, seconds)
+function releaseDash(body: Body, heldTicks: number) {
+  body.burst = (heldTicks / windupTicks) * fullDashDistance
+  body.windup = 0
 }
 
-function collide(host: Body, guest: Body) {
+function move(body: Body, buttons: PlayerInput): Vector {
+  const seconds = physicsStep
+  const x =
+    Number(Boolean(buttons & input.right)) -
+    Number(Boolean(buttons & input.left))
+  const y =
+    Number(Boolean(buttons & input.down)) - Number(Boolean(buttons & input.up))
+  const length = x && y ? Math.SQRT2 : Math.abs(x || y)
+  const held = Boolean(buttons & input.dash)
+  if (held && !body.dashHeld && length) {
+    body.aimX = x / length
+    body.aimY = y / length
+    const forwardSpeed = Math.max(0, body.vx * body.aimX + body.vy * body.aimY)
+    body.vx -= body.aimX * forwardSpeed
+    body.vy -= body.aimY * forwardSpeed
+    body.windup = 1
+    body.burst = 0
+  } else if (body.windup && !held) {
+    releaseDash(body, body.windup - 1)
+  }
+  body.dashHeld = held
+
+  const committed = body.windup > 0 || body.burst > 0
+  const acceleration = ((committed ? 28 : 120) * seconds) / Math.max(1, length)
+  body.vx = (body.vx + x * acceleration) * damping
+  body.vy = (body.vy + y * acceleration) * damping
+  drift(body, seconds)
+
+  let extraSpeed = 0
+  if (body.windup) {
+    extraSpeed = -windupSpeed
+    if (body.windup === windupTicks) releaseDash(body, windupTicks)
+    else body.windup++
+  } else if (body.burst) {
+    extraSpeed = Math.min(dashSpeed, body.burst / seconds)
+    body.burst = Math.max(0, body.burst - extraSpeed * seconds)
+  }
+
+  const boost = { x: body.aimX * extraSpeed, y: body.aimY * extraSpeed }
+  body.x += boost.x * seconds
+  body.y += boost.y * seconds
+  return boost
+}
+
+function collide(
+  host: Body,
+  guest: Body,
+  hostBoost: Vector,
+  guestBoost: Vector,
+) {
   const dx = guest.x - host.x
   const dy = guest.y - host.y
   const overlapX = blockSize - Math.abs(dx)
@@ -121,13 +147,25 @@ function collide(host: Body, guest: Body) {
   guest.x += nx * overlap
   guest.y += ny * overlap
 
-  // Equal masses exchange momentum perpendicular to the contact face.
-  const closingSpeed = (host.vx - guest.vx) * nx + (host.vy - guest.vy) * ny
-  const impulse = Math.max(0, closingSpeed) * 0.72
-  host.vx -= nx * impulse
-  host.vy -= ny * impulse
-  guest.vx += nx * impulse
-  guest.vy += ny * impulse
+  const closingSpeed =
+    (host.vx + hostBoost.x - guest.vx - guestBoost.x) * nx +
+    (host.vy + hostBoost.y - guest.vy - guestBoost.y) * ny
+  if (closingSpeed <= 0) return
+
+  // Transfer the burst into ordinary momentum on impact.
+  const impulse = closingSpeed * 0.72
+  for (const [body, boost, sign] of [
+    [host, hostBoost, -1],
+    [guest, guestBoost, 1],
+  ] as const) {
+    if (boost.x * body.aimX + boost.y * body.aimY > 0) {
+      body.vx += boost.x
+      body.vy += boost.y
+      body.burst = 0
+    }
+    body.vx += sign * nx * impulse
+    body.vy += sign * ny * impulse
+  }
 }
 
 function offBoard(body: Body) {
@@ -141,23 +179,22 @@ export function advanceRound(
   round: Round,
   hostInput: PlayerInput,
   guestInput: PlayerInput,
-  seconds: number,
 ) {
   if (round.countdown > 0) {
-    round.countdown = Math.max(0, round.countdown - seconds)
+    round.countdown = Math.max(0, round.countdown - physicsStep)
     return round
   }
 
   if (round.fallen) {
-    round.fall += seconds
-    if (round.fallen !== 'guest') drift(round.host, seconds * 0.15)
-    if (round.fallen !== 'host') drift(round.guest, seconds * 0.15)
+    round.fall += physicsStep
+    if (round.fallen !== 'guest') drift(round.host, physicsStep * 0.15)
+    if (round.fallen !== 'host') drift(round.guest, physicsStep * 0.15)
     return round.fall >= fallDuration ? startRound(round.round + 1) : round
   }
 
-  accelerate(round.host, hostInput, seconds)
-  accelerate(round.guest, guestInput, seconds)
-  collide(round.host, round.guest)
+  const hostBoost = move(round.host, hostInput)
+  const guestBoost = move(round.guest, guestInput)
+  collide(round.host, round.guest, hostBoost, guestBoost)
 
   const hostOff = offBoard(round.host)
   const guestOff = offBoard(round.guest)
@@ -167,35 +204,6 @@ export function advanceRound(
   return round
 }
 
-function isFighterFrame(fighter: FighterFrame | undefined) {
-  return Boolean(
-    fighter &&
-      Number.isFinite(fighter.x) &&
-      Number.isFinite(fighter.y) &&
-      Number.isFinite(fighter.dashCooldown) &&
-      fighter.dashCooldown >= 0 &&
-      fighter.dashCooldown <= dashRecharge,
-  )
-}
-
-export function isRoundFrame(
-  frame: RoundFrame | undefined,
-): frame is RoundFrame {
-  return Boolean(
-    frame &&
-      Number.isSafeInteger(frame.round) &&
-      frame.round > 0 &&
-      Number.isInteger(frame.countdown) &&
-      frame.countdown >= 0 &&
-      frame.countdown <= 3 &&
-      isFighterFrame(frame.host) &&
-      isFighterFrame(frame.guest) &&
-      Number.isFinite(frame.fall) &&
-      frame.fall >= 0 &&
-      frame.fall <= 1 &&
-      (frame.fallen === null ||
-        frame.fallen === 'host' ||
-        frame.fallen === 'guest' ||
-        frame.fallen === 'both'),
-  )
+export function isPlayerInput(value: number): value is PlayerInput {
+  return Number.isInteger(value) && value >= 0 && value < 32
 }

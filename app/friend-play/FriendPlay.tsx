@@ -60,6 +60,7 @@ export function FriendPlay() {
   const [role, setRole] = useState<Role>('host')
   const [incoming, setIncoming] = useState('')
   const [delay, setDelay] = useState(0)
+  const [predict, setPredict] = useState(true)
   const connection = useFriendConnection(delay)
   const { phase, localSignal, error, rtt } = connection
   const isHost = role === 'host'
@@ -118,9 +119,9 @@ export function FriendPlay() {
           role={role}
           playing={playing}
           connected={connected}
-          remoteFrame={connection.remoteFrame}
+          predict={predict}
           remoteInput={connection.remoteInput}
-          sendGame={connection.sendGame}
+          sendInputs={connection.sendInputs}
         />
         <div className="mt-5 border-t border-neutral-200 pt-4 dark:border-neutral-700">
           <label
@@ -141,6 +142,15 @@ export function FriendPlay() {
             onChange={(event) => setDelay(event.currentTarget.valueAsNumber)}
             className="mt-2 w-full accent-red-500 sm:max-w-64"
           />
+          <label className="mt-3 flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={predict}
+              onChange={(event) => setPredict(event.currentTarget.checked)}
+              className="rounded border-neutral-300 text-red-500 focus:ring-red-500 dark:border-neutral-600"
+            />
+            Predict ahead with rollback
+          </label>
         </div>
       </section>
 
