@@ -20,15 +20,19 @@ type RemoteInput = { ack: number; value: PlayerInput; lastInputTick: number }
 export function useSumoGame({
   connection,
   predict,
+  name,
   readInput,
 }: {
   connection: ReturnType<typeof useFriendConnection>
   predict: boolean
+  name: string
   readInput: () => PlayerInput
 }) {
   const [frame, setFrame] = useState<ArenaState>()
   const prediction = useRef(predict)
   prediction.current = predict
+  const displayName = useRef(name)
+  displayName.current = name
   const { session, self, hostId } = connection
   const playerId = self?.id
 
@@ -52,11 +56,7 @@ export function useSumoGame({
       const members = network?.room?.members
       if (!network || !members || network.room?.hostId !== hostId) return
       const active = members
-        .filter(
-          ({ id }) =>
-            id === playerId ||
-            network.peers.get(id)?.channel?.readyState === 'open',
-        )
+        .filter(({ id }) => id === playerId || network.isReady(id))
         .sort((first, second) => first.seat - second.seat)
       const activeIds = new Set(active.map(({ id }) => id))
       arena.fighters = arena.fighters.filter(({ id }) => activeIds.has(id))
@@ -69,10 +69,13 @@ export function useSumoGame({
 
       for (const member of active) {
         const { id } = member
-        if (!arena.fighters.some((fighter) => fighter.id === id)) {
-          arena.fighters.push(spawnFighter(arena, member))
+        let fighter = arena.fighters.find((fighter) => fighter.id === id)
+        if (!fighter) {
+          fighter = spawnFighter(arena, member)
+          arena.fighters.push(fighter)
         }
         if (id === playerId) {
+          fighter.name = displayName.current || undefined
           inputs[id] = readInput()
           continue
         }
@@ -85,6 +88,7 @@ export function useSumoGame({
         remotes.set(id, control)
         const batch = network.inputs.get(id)
         if (batch) {
+          fighter.name = batch.name
           const next = Math.max(control.ack + 1, batch.sequence)
           const value = batch.inputs[next - batch.sequence]
           if (value !== undefined) {
@@ -144,6 +148,7 @@ export function useSumoGame({
       if (peer && tick % networkInterval === 0) {
         network.send(peer, {
           type: 'inputs',
+          name: displayName.current || undefined,
           sequence: sequence - pending.length + 1,
           inputs: pending,
         })
