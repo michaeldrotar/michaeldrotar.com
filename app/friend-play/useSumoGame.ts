@@ -1,80 +1,186 @@
 import { useEffect, useRef, useState } from 'react'
-import type { RefObject } from 'react'
-import { RollbackMatch } from './rollback'
-import type { InputBatch } from './rollback'
-import { physicsStep } from './sumo'
-import type { PlayerInput, Role } from './sumo'
+import {
+  advanceArena,
+  copyArena,
+  neutral,
+  physicsStep,
+  spawnFighter,
+} from './sumo'
+import type { ArenaState, PlayerInput } from './sumo'
+import { inputHistoryLimit, replayInputs } from './rollback'
+import type { Snapshot } from './rollback'
+import type { useFriendConnection } from './useFriendConnection'
 
-const packetInterval = 1000 / 40
+const networkInterval = 4
+const inputTimeout = 60
+const stepMs = physicsStep * 1000
+
+type RemoteInput = { ack: number; value: PlayerInput; lastInputTick: number }
 
 export function useSumoGame({
-  role,
-  connected,
+  connection,
   predict,
-  remoteInput,
-  sendInputs,
   readInput,
 }: {
-  role: Role
-  connected: boolean
+  connection: ReturnType<typeof useFriendConnection>
   predict: boolean
-  remoteInput: RefObject<InputBatch | undefined>
-  sendInputs: (batch: InputBatch) => void
   readInput: () => PlayerInput
 }) {
-  const match = useRef<RollbackMatch>()
-  const lastBatch = useRef<InputBatch>()
-  const lastRollback = useRef(0)
-  const [view, setView] = useState<{
-    frame: ReturnType<RollbackMatch['frame']>
-    waiting: boolean
-    lastRollback: number
-  }>()
+  const [frame, setFrame] = useState<ArenaState>()
+  const prediction = useRef(predict)
+  prediction.current = predict
+  const { session, self, hostId } = connection
+  const playerId = self?.id
 
   useEffect(() => {
-    if (!connected) return
-    const game = (match.current ??= new RollbackMatch(role))
-    let previousTime = performance.now()
-    let lastSent = -Infinity
-    let elapsed = 0
-    let waiting = false
-    let animation: number
+    const network = session.current
+    if (!network || !playerId || !hostId) return
+    const hosting = playerId === hostId
+    const remotes = new Map<string, RemoteInput>()
+    const inputs: Record<string, PlayerInput> = {}
+    const pending: PlayerInput[] = []
+    let snapshot: Snapshot | undefined
+    let arena: ArenaState = {
+      fighters: [],
+      seed: Math.floor(Math.random() * 2 ** 32),
+    }
+    let tick = 0
+    let sequence = 0
+    let predicted = prediction.current
 
-    function simulate(time: number) {
-      const batch = remoteInput.current
-      if (batch && batch !== lastBatch.current) {
-        lastBatch.current = batch
-        const replayed = game.receive(batch)
-        if (replayed) lastRollback.current = replayed
+    function hostStep() {
+      const members = network?.room?.members
+      if (!network || !members || network.room?.hostId !== hostId) return
+      const active = members
+        .filter(
+          ({ id }) =>
+            id === playerId ||
+            network.peers.get(id)?.channel?.readyState === 'open',
+        )
+        .sort((first, second) => first.seat - second.seat)
+      const activeIds = new Set(active.map(({ id }) => id))
+      arena.fighters = arena.fighters.filter(({ id }) => activeIds.has(id))
+      for (const id of Array.from(remotes.keys())) {
+        if (!activeIds.has(id)) {
+          remotes.delete(id)
+          delete inputs[id]
+        }
       }
 
-      elapsed += Math.max(0, Math.min((time - previousTime) / 1000, 0.08))
-      previousTime = time
-      let sampled = false
-      while (elapsed >= physicsStep) {
-        game.sample(readInput)
-        waiting = !game.step(predict)
-        sampled = true
-        elapsed -= physicsStep
-      }
-      // Catch up on a small number of buffered ticks when a network stall clears.
-      if (sampled && !waiting && game.step(predict)) game.step(predict)
+      for (const member of active) {
+        const { id } = member
+        if (!arena.fighters.some((fighter) => fighter.id === id)) {
+          arena.fighters.push(spawnFighter(arena, member))
+        }
+        if (id === playerId) {
+          inputs[id] = readInput()
+          continue
+        }
 
-      if (time - lastSent >= packetInterval) {
-        sendInputs(game.batch())
-        lastSent = time
+        const control = remotes.get(id) ?? {
+          ack: 0,
+          value: neutral,
+          lastInputTick: 0,
+        }
+        remotes.set(id, control)
+        const batch = network.inputs.get(id)
+        if (batch) {
+          const next = Math.max(control.ack + 1, batch.sequence)
+          const value = batch.inputs[next - batch.sequence]
+          if (value !== undefined) {
+            control.ack = next
+            control.value = value
+            control.lastInputTick = tick
+          }
+        }
+        inputs[id] =
+          tick - control.lastInputTick < inputTimeout ? control.value : neutral
       }
-      setView({
-        frame: game.frame(),
-        waiting,
-        lastRollback: lastRollback.current,
-      })
-      animation = window.requestAnimationFrame(simulate)
+
+      advanceArena(arena, inputs)
+      if (tick % networkInterval === 0) {
+        for (const [id, peer] of Array.from(network.peers)) {
+          const remote = remotes.get(id)
+          if (remote) {
+            network.send(peer, {
+              type: 'snapshot',
+              tick,
+              ack: remote.ack,
+              arena,
+              inputs,
+            })
+          }
+        }
+      }
     }
 
-    animation = window.requestAnimationFrame(simulate)
-    return () => window.cancelAnimationFrame(animation)
-  }, [connected, predict, readInput, remoteInput, role, sendInputs])
+    function guestStep() {
+      const newest = network?.snapshot
+      if (
+        !playerId ||
+        !hostId ||
+        !network ||
+        network.room?.hostId !== hostId ||
+        !newest
+      )
+        return
+      if (newest !== snapshot || predicted !== prediction.current) {
+        snapshot = newest
+        const start = sequence - pending.length + 1
+        pending.splice(0, Math.max(0, newest.ack - start + 1))
+        predicted = prediction.current
+        arena = predicted
+          ? replayInputs(newest, playerId, pending)
+          : copyArena(newest.arena)
+      }
+      if (!arena.fighters.some(({ id }) => id === playerId)) return
+      const value = readInput()
+      pending.push(value)
+      sequence++
+      if (pending.length > inputHistoryLimit) pending.shift()
+      if (predicted)
+        advanceArena(arena, { ...newest.inputs, [playerId]: value })
+      const peer = network.peers.get(hostId)
+      if (peer && tick % networkInterval === 0) {
+        network.send(peer, {
+          type: 'inputs',
+          sequence: sequence - pending.length + 1,
+          inputs: pending,
+        })
+      }
+    }
 
-  return view
+    let previous = performance.now()
+    let accumulator = 0
+    let animation: number
+    function step(now: number) {
+      accumulator += Math.min(now - previous, 100)
+      previous = now
+      const hadSteps = accumulator >= stepMs
+      while (accumulator >= stepMs) {
+        accumulator -= stepMs
+        tick++
+        if (hosting) hostStep()
+        else guestStep()
+      }
+      if (hadSteps && arena.fighters.length && !document.hidden)
+        setFrame(copyArena(arena))
+    }
+
+    function render(now: number) {
+      if (!document.hidden) step(Math.max(now, previous))
+      animation = requestAnimationFrame(render)
+    }
+
+    animation = requestAnimationFrame(render)
+    const background = window.setInterval(() => {
+      if (document.hidden) step(performance.now())
+    }, 25)
+    return () => {
+      cancelAnimationFrame(animation)
+      window.clearInterval(background)
+    }
+  }, [hostId, playerId, readInput, session])
+
+  return frame
 }

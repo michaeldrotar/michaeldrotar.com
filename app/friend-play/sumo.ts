@@ -1,75 +1,99 @@
-export type Role = 'host' | 'guest'
 export type Vector = { x: number; y: number }
 export type PlayerInput = number
 
 export const input = { left: 1, right: 2, up: 4, down: 8, dash: 16 }
 export const neutral = 0
 export const physicsStep = 1 / 120
+export const dashChargeSeconds = 0.5
 export const fieldHeight = 64
 export const boardSize = 48
 export const blockSize = 7
 
-const windupTicks = 12
-const windupSpeed = 15
+export const fullChargeTicks = Math.round(dashChargeSeconds / physicsStep)
+const perfectWindowTicks = 5
+const releaseEffectTicks = 24
+const turtleSpeed = 0.5
+const perfectBonus = 1.25
 const dashSpeed = 78
 const fullDashDistance = 24.8
-const fallDuration = 1.2
+export const fallTicks = Math.round(1.2 / physicsStep)
+export const spawnTicks = Math.round(3 / physicsStep)
 // Precomputed for one 120 Hz step so both peers use the same damping value.
 const damping = 0.9732801314671757
 const center = { x: 50, y: fieldHeight / 2 }
 
-type Body = Vector & {
+export type Body = Vector & {
   vx: number
   vy: number
   aimX: number
   aimY: number
-  dashHeld: boolean
-  windup: number
+  chargeTicks: number
+  releaseTicks: number
+  perfect: boolean
   burst: number
 }
 
-export type Round = {
-  round: number
-  host: Body
-  guest: Body
-  countdown: number
-  fallen: Role | 'both' | null
+export type Fighter = Body & {
+  id: string
+  seat: number
+  spawn: number
   fall: number
 }
 
-export function startRound(round = 1): Round {
-  const spawn = (offset: number): Body => ({
-    x: center.x + offset,
-    y: center.y,
-    vx: 0,
-    vy: 0,
-    aimX: 0,
-    aimY: 0,
-    dashHeld: false,
-    windup: 0,
-    burst: 0,
-  })
+export type ArenaState = { fighters: Fighter[]; seed: number }
+export type ArenaInputs = Partial<Record<string, PlayerInput>>
 
+export function copyArena(state: ArenaState): ArenaState {
   return {
-    round,
-    host: spawn(-12),
-    guest: spawn(12),
-    countdown: 3,
-    fallen: null,
-    fall: 0,
+    ...state,
+    fighters: state.fighters.map((fighter) => ({ ...fighter })),
   }
 }
 
-export function copyRound(state: Round): Round {
-  return { ...state, host: { ...state.host }, guest: { ...state.guest } }
-}
+export function spawnFighter(
+  state: ArenaState,
+  member: Pick<Fighter, 'id' | 'seat'>,
+) {
+  // Each point is clear of the edge and at least a block width from its neighbors.
+  // At most three other fighters can occupy the grid.
+  const spacing = blockSize + 1
+  const radius = 2
+  const width = radius * 2 + 1
+  state.seed = (Math.imul(state.seed, 1664525) + 1013904223) >>> 0
+  const start = state.seed % (width * width)
+  for (let offset = 0; offset < width * width; offset++) {
+    const point = (start + offset) % (width * width)
+    const x = center.x + ((point % width) - radius) * spacing
+    const y = center.y + (Math.floor(point / width) - radius) * spacing
+    if (
+      state.fighters.some(
+        (fighter) =>
+          fighter.id !== member.id &&
+          !fighter.fall &&
+          Math.abs(fighter.x - x) < spacing &&
+          Math.abs(fighter.y - y) < spacing,
+      )
+    )
+      continue
 
-export function roundFrame(state: Round) {
-  return {
-    ...copyRound(state),
-    countdown: Math.ceil(state.countdown),
-    fall: Math.min(1, state.fall / fallDuration),
+    return {
+      id: member.id,
+      seat: member.seat,
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      aimX: 0,
+      aimY: 0,
+      chargeTicks: 0,
+      releaseTicks: 0,
+      perfect: false,
+      burst: 0,
+      spawn: spawnTicks,
+      fall: 0,
+    } satisfies Fighter
   }
+  throw new Error('No clear spawn point')
 }
 
 function drift(body: Body, seconds: number) {
@@ -77,9 +101,31 @@ function drift(body: Body, seconds: number) {
   body.y += body.vy * seconds
 }
 
-function releaseDash(body: Body, heldTicks: number) {
-  body.burst = (heldTicks / windupTicks) * fullDashDistance
-  body.windup = 0
+export function isPerfectCharge(ticks: number) {
+  return Math.abs(ticks - fullChargeTicks) <= perfectWindowTicks
+}
+
+export function isTurtled(body: Body) {
+  return (
+    body.chargeTicks > 0 || (body.releaseTicks > 0 && !body.aimX && !body.aimY)
+  )
+}
+
+function releaseCharge(body: Body, x: number, y: number, length: number) {
+  body.perfect = isPerfectCharge(body.chargeTicks)
+  body.releaseTicks = releaseEffectTicks
+  body.burst = length
+    ? fullDashDistance *
+      Math.min(1, body.chargeTicks / fullChargeTicks) *
+      (body.perfect ? perfectBonus : 1)
+    : 0
+  body.chargeTicks = 0
+  body.aimX = length ? x / length : 0
+  body.aimY = length ? y / length : 0
+  if (!length) {
+    body.vx = 0
+    body.vy = 0
+  }
 }
 
 function move(body: Body, buttons: PlayerInput): Vector {
@@ -90,40 +136,41 @@ function move(body: Body, buttons: PlayerInput): Vector {
   const y =
     Number(Boolean(buttons & input.down)) - Number(Boolean(buttons & input.up))
   const length = x && y ? Math.SQRT2 : Math.abs(x || y)
-  const held = Boolean(buttons & input.dash)
-  if (held && !body.dashHeld && length) {
-    body.aimX = x / length
-    body.aimY = y / length
-    const forwardSpeed = Math.max(0, body.vx * body.aimX + body.vy * body.aimY)
-    body.vx -= body.aimX * forwardSpeed
-    body.vy -= body.aimY * forwardSpeed
-    body.windup = 1
-    body.burst = 0
-  } else if (body.windup && !held) {
-    releaseDash(body, body.windup - 1)
+  body.releaseTicks = Math.max(0, body.releaseTicks - 1)
+  if (buttons & input.dash) {
+    if (!body.chargeTicks) {
+      if (!isTurtled(body)) {
+        body.vx *= turtleSpeed
+        body.vy *= turtleSpeed
+      }
+      body.releaseTicks = 0
+      body.burst = 0
+    }
+    body.chargeTicks = Math.min(
+      body.chargeTicks + 1,
+      fullChargeTicks + perfectWindowTicks + 1,
+    )
+  } else if (body.chargeTicks) {
+    releaseCharge(body, x, y, length)
   }
-  body.dashHeld = held
 
-  const committed = body.windup > 0 || body.burst > 0
-  const acceleration = ((committed ? 28 : 120) * seconds) / Math.max(1, length)
+  const drive = isTurtled(body) ? 120 * turtleSpeed : body.burst ? 28 : 120
+  const acceleration = (drive * seconds) / Math.max(1, length)
   body.vx = (body.vx + x * acceleration) * damping
   body.vy = (body.vy + y * acceleration) * damping
   drift(body, seconds)
 
-  let extraSpeed = 0
-  if (body.windup) {
-    extraSpeed = -windupSpeed
-    if (body.windup === windupTicks) releaseDash(body, windupTicks)
-    else body.windup++
-  } else if (body.burst) {
-    extraSpeed = Math.min(dashSpeed, body.burst / seconds)
-    body.burst = Math.max(0, body.burst - extraSpeed * seconds)
-  }
+  const speed = body.burst ? dashSpeed * (body.perfect ? perfectBonus : 1) : 0
+  const travel = Math.min(body.burst, speed * seconds)
+  body.burst -= travel
+  body.x += body.aimX * travel
+  body.y += body.aimY * travel
+  return { x: body.aimX * speed, y: body.aimY * speed }
+}
 
-  const boost = { x: body.aimX * extraSpeed, y: body.aimY * extraSpeed }
-  body.x += boost.x * seconds
-  body.y += boost.y * seconds
-  return boost
+function inverseMass(body: Body) {
+  if (!isTurtled(body)) return 1
+  return 1 / (body.perfect && !body.chargeTicks ? 2 * perfectBonus : 2)
 }
 
 function collide(
@@ -141,11 +188,14 @@ function collide(
   const horizontal = overlapX <= overlapY
   const nx = horizontal ? Math.sign(dx) || 1 : 0
   const ny = horizontal ? 0 : Math.sign(dy) || 1
-  const overlap = Math.min(overlapX, overlapY) / 2
-  host.x -= nx * overlap
-  host.y -= ny * overlap
-  guest.x += nx * overlap
-  guest.y += ny * overlap
+  const hostInverseMass = inverseMass(host)
+  const guestInverseMass = inverseMass(guest)
+  const combinedInverseMass = hostInverseMass + guestInverseMass
+  const overlap = Math.min(overlapX, overlapY) / combinedInverseMass
+  host.x -= nx * overlap * hostInverseMass
+  host.y -= ny * overlap * hostInverseMass
+  guest.x += nx * overlap * guestInverseMass
+  guest.y += ny * overlap * guestInverseMass
 
   const closingSpeed =
     (host.vx + hostBoost.x - guest.vx - guestBoost.x) * nx +
@@ -153,18 +203,20 @@ function collide(
   if (closingSpeed <= 0) return
 
   // Transfer the burst into ordinary momentum on impact.
-  const impulse = closingSpeed * 0.72
-  for (const [body, boost, sign] of [
-    [host, hostBoost, -1],
-    [guest, guestBoost, 1],
+  const impulse = (closingSpeed * 1.44) / combinedInverseMass
+  for (const [body, boost, inverseWeight] of [
+    [host, hostBoost, -hostInverseMass],
+    [guest, guestBoost, guestInverseMass],
   ] as const) {
     if (boost.x * body.aimX + boost.y * body.aimY > 0) {
       body.vx += boost.x
       body.vy += boost.y
       body.burst = 0
+      boost.x = 0
+      boost.y = 0
     }
-    body.vx += sign * nx * impulse
-    body.vy += sign * ny * impulse
+    body.vx += inverseWeight * nx * impulse
+    body.vy += inverseWeight * ny * impulse
   }
 }
 
@@ -175,35 +227,40 @@ function offBoard(body: Body) {
   )
 }
 
-export function advanceRound(
-  round: Round,
-  hostInput: PlayerInput,
-  guestInput: PlayerInput,
-) {
-  if (round.countdown > 0) {
-    round.countdown = Math.max(0, round.countdown - physicsStep)
-    return round
+export function advanceArena(state: ArenaState, inputs: ArenaInputs) {
+  const active: { fighter: Fighter; boost: Vector }[] = []
+  for (const fighter of state.fighters) {
+    if (fighter.fall) {
+      drift(fighter, physicsStep * 0.15)
+      if (++fighter.fall >= fallTicks) {
+        Object.assign(fighter, spawnFighter(state, fighter))
+        active.push({ fighter, boost: { x: 0, y: 0 } })
+      }
+      continue
+    }
+
+    let boost: Vector
+    if (fighter.spawn) {
+      fighter.spawn--
+      fighter.vx *= damping
+      fighter.vy *= damping
+      drift(fighter, physicsStep)
+      boost = { x: 0, y: 0 }
+    } else {
+      boost = move(fighter, inputs[fighter.id] ?? neutral)
+    }
+    active.push({ fighter, boost })
   }
 
-  if (round.fallen) {
-    round.fall += physicsStep
-    if (round.fallen !== 'guest') drift(round.host, physicsStep * 0.15)
-    if (round.fallen !== 'host') drift(round.guest, physicsStep * 0.15)
-    return round.fall >= fallDuration ? startRound(round.round + 1) : round
+  for (let i = 0; i < active.length; i++) {
+    const first = active[i]
+    for (let j = i + 1; j < active.length; j++) {
+      const second = active[j]
+      collide(first.fighter, second.fighter, first.boost, second.boost)
+    }
   }
 
-  const hostBoost = move(round.host, hostInput)
-  const guestBoost = move(round.guest, guestInput)
-  collide(round.host, round.guest, hostBoost, guestBoost)
-
-  const hostOff = offBoard(round.host)
-  const guestOff = offBoard(round.guest)
-  if (hostOff || guestOff) {
-    round.fallen = hostOff && guestOff ? 'both' : hostOff ? 'host' : 'guest'
+  for (const { fighter } of active) {
+    if (offBoard(fighter)) fighter.fall = 1
   }
-  return round
-}
-
-export function isPlayerInput(value: number): value is PlayerInput {
-  return Number.isInteger(value) && value >= 0 && value < 32
 }
