@@ -1,40 +1,49 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { isInputBatch } from './rollback'
-import type { InputBatch } from './rollback'
-import type { Role } from './sumo'
+import { packetSchema } from './rollback'
+import type { InputBatch, Packet, Snapshot } from './rollback'
+import { roomCapacity } from './room'
+import type { Member, Room, RoomResponse } from './room'
 
-type Phase =
-  | 'idle'
-  | 'gathering'
-  | 'sharing'
+type ConnectionPath = 'Direct' | 'Relayed'
+type Status =
+  | 'joining'
+  | 'hosting'
   | 'connecting'
   | 'connected'
-  | 'reconnecting'
-  | 'closed'
+  | 'full'
+  | 'retrying'
   | 'failed'
+  | 'left'
+type ConnectionView = {
+  status: Status
+  hostId?: string
+  self?: Member
+  players: number
+  rtt?: number
+  path?: ConnectionPath
+}
 
-const protocolVersion = 3
-type ConnectionPath = 'Direct' | 'Relayed'
-type Packet = (({ type: 'input' } & InputBatch) | { type: 'ping' | 'pong' }) & {
-  id: number
+type Peer = {
+  rtc: RTCPeerConnection
+  abort: AbortController
+  channel?: RTCDataChannel
+  started: number
+  lastHeard: number
+  failed: boolean
+  readingSignal: boolean
+  rtt?: number
+  path?: ConnectionPath
 }
 
 type Session = {
-  peer: RTCPeerConnection
-  abort: AbortController
-  channel?: RTCDataChannel
-  lastGameId: number
-  pingAt: number
-  pongAt: number
+  room?: Room
+  peers: Map<string, Peer>
+  inputs: Map<string, InputBatch>
+  snapshot?: Snapshot
+  send: (peer: Peer, packet: Packet) => void
 }
 
-function parseJson<T>(text: string): T | undefined {
-  try {
-    return JSON.parse(text) as T
-  } catch {
-    return undefined
-  }
-}
+const roomEndpoint = '/api/friend-play/room'
 
 async function fetchRelayServers(signal: AbortSignal) {
   if (signal.aborted) return []
@@ -99,8 +108,8 @@ function waitForIce(peer: RTCPeerConnection, signal: AbortSignal) {
 
     const timeout = window.setTimeout(() => {
       cleanup()
-      reject(new Error('Network setup timed out. Start over to try again.'))
-    }, 45_000)
+      reject(new Error('ICE gathering timed out'))
+    }, 22_000)
 
     peer.addEventListener('icegatheringstatechange', check)
     signal.addEventListener('abort', abort)
@@ -110,302 +119,365 @@ function waitForIce(peer: RTCPeerConnection, signal: AbortSignal) {
 }
 
 export function useFriendConnection(delay: number) {
-  const [phase, setPhase] = useState<Phase>('idle')
-  const [localSignal, setLocalSignal] = useState('')
-  const [error, setError] = useState('')
-  const remoteInput = useRef<InputBatch>()
-  const [rtt, setRtt] = useState<number>()
-  const [path, setPath] = useState<ConnectionPath>()
-  const current = useRef<Session | null>(null)
+  const [view, setView] = useState<ConnectionView>({
+    status: 'joining',
+    players: 0,
+  })
+  const [run, setRun] = useState(0)
   const delayRef = useRef(delay)
+  const session = useRef<Session>()
+  delayRef.current = delay
 
-  useEffect(() => {
-    delayRef.current = delay
-  }, [delay])
-
-  const dispose = useCallback(() => {
-    const session = current.current
-    current.current = null
-    session?.abort.abort()
-    session?.channel?.close()
-    session?.peer.close()
+  const leave = useCallback(() => {
+    setView({ status: 'left', players: 0 })
+    setRun(-1)
+  }, [])
+  const join = useCallback(() => {
+    setView({ status: 'joining', players: 0 })
+    setRun((previous) => (previous < 0 ? 0 : previous + 1))
   }, [])
 
-  useEffect(() => dispose, [dispose])
+  useEffect(() => {
+    if (run < 0) return
+    const abort = new AbortController()
+    let token = crypto.randomUUID()
+    let timer: number
+    let lastStatus: Status = 'joining'
+    let retries = 0
+    let relayServers: Promise<RTCIceServer[]> | undefined
+    const peers = new Map<string, Peer>()
+    const state: Session = { peers, inputs: new Map(), send }
+    session.current = state
 
-  function finish(next: 'idle' | 'closed' | 'failed', message = '') {
-    dispose()
-    setPhase(next)
-    setLocalSignal('')
-    remoteInput.current = undefined
-    setRtt(undefined)
-    setPath(undefined)
-    setError(message)
-  }
-
-  function readSignal(text: string, type: 'offer' | 'answer') {
-    const value = parseJson<RTCSessionDescriptionInit & { version?: number }>(
-      text,
-    )
-    if (value?.type === type && typeof value.sdp === 'string' && value.sdp) {
-      if (value.version === protocolVersion) return { type, sdp: value.sdp }
-      setError('Both players need to open the same version of Friend Play.')
-      return
-    }
-    const label = type === 'offer' ? 'invite' : 'answer'
-    setError(`Paste the entire ${label} copied from your friend’s page.`)
-  }
-
-  const send = useCallback((session: Session, packet: Packet) => {
-    const { channel } = session
-    if (!channel || channel.readyState !== 'open') return
-    const payload = JSON.stringify(packet)
-
-    const deliver = () => {
-      if (
-        current.current === session &&
-        channel.readyState === 'open' &&
-        channel.bufferedAmount < 4096
-      ) {
+    function send(peer: Peer, packet: Packet) {
+      const channel = peer.channel
+      if (channel?.readyState !== 'open' || channel.bufferedAmount > 64_000)
+        return
+      const data = JSON.stringify(packet)
+      function deliver() {
+        if (peer.abort.signal.aborted || channel?.readyState !== 'open') return
         try {
-          channel.send(payload)
+          channel.send(data)
         } catch {
-          // The channel can close before a delayed packet is sent.
+          // A data channel can close between checking its state and sending.
+        }
+      }
+      const delay = delayRef.current
+      if (delay) window.setTimeout(deliver, delay)
+      else deliver()
+    }
+
+    function update(status = lastStatus) {
+      if (abort.signal.aborted) return
+      lastStatus = status
+      const room = state.room
+      const open = Array.from(peers.values()).filter(
+        ({ channel }) => channel?.readyState === 'open',
+      )
+      const timings = open.flatMap(({ rtt }) =>
+        rtt === undefined ? [] : [rtt],
+      )
+      const path = open.some(({ path }) => path === 'Relayed')
+        ? 'Relayed'
+        : open.some(({ path }) => path === 'Direct')
+          ? 'Direct'
+          : undefined
+      setView({
+        status,
+        self: room?.self,
+        hostId: room?.hostId,
+        players: room
+          ? room.self.id === room.hostId
+            ? open.length + 1
+            : state.snapshot?.arena.fighters.length ?? open.length + 1
+          : 0,
+        rtt: timings.length ? Math.max(...timings) : undefined,
+        path,
+      })
+    }
+
+    function close(id: string) {
+      const peer = peers.get(id)
+      if (!peer) return
+      peer.abort.abort()
+      peer.rtc.close()
+      peers.delete(id)
+      state.inputs.delete(id)
+    }
+
+    function clearRoom() {
+      for (const id of Array.from(peers.keys())) close(id)
+      state.room = undefined
+      state.snapshot = undefined
+    }
+
+    async function request(message: Record<string, unknown>) {
+      const response = await fetch(roomEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...message, token }),
+        cache: 'no-store',
+        signal: AbortSignal.any([abort.signal, AbortSignal.timeout(7000)]),
+      })
+      if (!response.ok) throw new Error('The room could not be reached')
+      return (await response.json()) as RoomResponse
+    }
+
+    function sendLeave() {
+      return fetch(roomEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'leave', token }),
+        keepalive: true,
+      }).catch(() => undefined)
+    }
+
+    function publish(sdp: string, to: string, hostId: string) {
+      return request({ action: 'signal', to, hostId, sdp })
+    }
+
+    function attach(
+      peer: Peer,
+      id: string,
+      channel: RTCDataChannel,
+      hosting: boolean,
+    ) {
+      peer.channel = channel
+      channel.onopen = () => {
+        if (peer.abort.signal.aborted) return
+        peer.lastHeard = Date.now()
+        if (!hosting) retries = 0
+        update('connected')
+      }
+      channel.onclose = () => {
+        peer.failed = true
+      }
+      channel.onmessage = ({ data }) => {
+        if (
+          peer.abort.signal.aborted ||
+          typeof data !== 'string' ||
+          data.length > 12_000
+        )
+          return
+        let parsed
+        try {
+          parsed = packetSchema.safeParse(JSON.parse(data))
+        } catch {
+          return
+        }
+        if (!parsed.success) return
+        const packet = parsed.data
+        peer.lastHeard = Date.now()
+        if (packet.type === 'ping')
+          send(peer, { type: 'pong', time: packet.time })
+        if (packet.type === 'pong') {
+          const rtt = performance.now() - packet.time
+          if (rtt >= 0 && rtt <= 15_000) peer.rtt = Math.round(rtt)
+        }
+        if (hosting && packet.type === 'inputs') {
+          const previous = state.inputs.get(id)
+          if (
+            !previous ||
+            packet.sequence + packet.inputs.length >
+              previous.sequence + previous.inputs.length
+          ) {
+            state.inputs.set(id, packet)
+          }
+        }
+        if (
+          !hosting &&
+          packet.type === 'snapshot' &&
+          (!state.snapshot || packet.tick > state.snapshot.tick)
+        ) {
+          state.snapshot = packet
         }
       }
     }
 
-    if (delayRef.current) window.setTimeout(deliver, delayRef.current)
-    else deliver()
-  }, [])
-
-  const sendInputs = useCallback(
-    (batch: InputBatch) => {
-      if (current.current) {
-        send(current.current, {
-          ...batch,
-          type: 'input',
-          id: performance.now(),
-        })
-      }
-    },
-    [send],
-  )
-
-  useEffect(() => {
-    const session = current.current
-    if (!session || phase !== 'connected') return
-
-    const ping = () => {
-      session.pingAt = performance.now()
-      if (session.pingAt - session.pongAt > 3000) setRtt(undefined)
-      send(session, { type: 'ping', id: session.pingAt })
-      void session.peer
-        .getStats()
-        .then((stats) => {
-          if (
-            current.current === session &&
-            session.peer.connectionState === 'connected'
-          ) {
-            setPath(selectedPath(stats))
-          }
-        })
-        .catch(() => {
-          // Stats can be unavailable when the peer is closing.
-        })
-    }
-
-    ping()
-    const timer = window.setInterval(ping, 1000)
-    return () => window.clearInterval(timer)
-  }, [phase, send])
-
-  function bindChannel(session: Session, channel: RTCDataChannel) {
-    session.channel = channel
-
-    function open() {
-      if (current.current !== session) return
-      setLocalSignal('')
-      setError('')
-      setPhase('connected')
-    }
-
-    channel.onopen = open
-    if (channel.readyState === 'open') open()
-
-    channel.onclose = () => {
-      if (current.current === session) finish('closed')
-    }
-
-    channel.onerror = () => {
-      if (current.current === session)
-        finish('failed', 'The game connection dropped. Try a fresh invite.')
-    }
-
-    channel.onmessage = ({ data }) => {
+    async function connect(room: Room, id: string, offer?: string) {
+      const hosting = room.self.id === room.hostId
+      const servers = await (relayServers ??= fetchRelayServers(abort.signal))
       if (
-        current.current !== session ||
-        typeof data !== 'string' ||
-        data.length > 1024
+        abort.signal.aborted ||
+        peers.has(id) ||
+        state.room?.hostId !== room.hostId ||
+        !state.room.members.some((member) => member.id === id)
       )
         return
 
-      const packet = parseJson<Packet>(data)
-      if (!packet || !Number.isFinite(packet.id)) return
-      if (packet.type === 'ping') {
-        send(session, { type: 'pong', id: packet.id })
-      } else if (packet.type === 'pong' && packet.id === session.pingAt) {
-        session.pongAt = performance.now()
-        setRtt(Math.round(session.pongAt - session.pingAt))
-      } else if (
-        packet.type === 'input' &&
-        packet.id > session.lastGameId &&
-        isInputBatch(packet)
-      ) {
-        session.lastGameId = packet.id
-        remoteInput.current = packet
-      }
-    }
-  }
-
-  async function start(role: Role, invite: string) {
-    if (current.current) return
-    setError('')
-
-    const offer = role === 'guest' ? readSignal(invite, 'offer') : undefined
-    if (role === 'guest' && !offer) return
-
-    if (typeof RTCPeerConnection === 'undefined') {
-      setError('This browser does not support WebRTC peer connections.')
-      return
-    }
-
-    let session: Session | undefined
-    try {
-      const peer = new RTCPeerConnection({
-        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+      const rtc = new RTCPeerConnection({
+        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, ...servers],
       })
-      const active: Session = {
-        peer,
+      const peer: Peer = {
+        rtc,
         abort: new AbortController(),
-        lastGameId: -1,
-        pingAt: -1,
-        pongAt: 0,
+        started: Date.now(),
+        lastHeard: 0,
+        failed: false,
+        readingSignal: !hosting,
       }
-      session = active
-      current.current = active
-      setPhase('gathering')
-
-      const relayServers = await fetchRelayServers(active.abort.signal)
-      if (current.current !== active) return
-      if (relayServers.length) {
-        const config = peer.getConfiguration()
-        peer.setConfiguration({
-          ...config,
-          iceServers: [...(config.iceServers ?? []), ...relayServers],
-        })
-      }
-
-      peer.onconnectionstatechange = () => {
-        if (current.current !== active) return
-        if (peer.connectionState === 'failed') {
-          finish(
-            'failed',
-            'Couldn’t connect to your friend. Try a fresh invite or a different network.',
+      peers.set(id, peer)
+      try {
+        if (hosting) {
+          attach(
+            peer,
+            id,
+            rtc.createDataChannel('sumo', {
+              ordered: false,
+              maxRetransmits: 0,
+            }),
+            true,
           )
-        } else if (peer.connectionState === 'closed') {
-          finish('closed')
-        } else if (
-          peer.connectionState === 'disconnected' &&
-          current.current.channel?.readyState === 'open'
-        ) {
-          setRtt(undefined)
-          setPath(undefined)
-          setPhase('reconnecting')
-        } else if (
-          peer.connectionState === 'connected' &&
-          current.current.channel?.readyState === 'open'
-        ) {
-          setPhase('connected')
+          await rtc.setLocalDescription(await rtc.createOffer())
+        } else {
+          rtc.ondatachannel = ({ channel }) => attach(peer, id, channel, false)
+          await rtc.setRemoteDescription({ type: 'offer', sdp: offer })
+          await rtc.setLocalDescription(await rtc.createAnswer())
         }
+        await waitForIce(rtc, peer.abort.signal)
+        const sdp = rtc.localDescription?.sdp
+        if (sdp && !peer.abort.signal.aborted)
+          await publish(sdp, id, room.hostId)
+      } catch {
+        peer.failed = true
       }
+    }
 
-      if (offer) {
-        peer.ondatachannel = ({ channel }) => {
-          if (
-            current.current === active &&
-            channel.label === 'friend-play' &&
-            !current.current.channel
-          ) {
-            bindChannel(active, channel)
-          } else {
-            channel.close()
+    async function acceptAnswer(peer: Peer, sdp: string) {
+      if (
+        peer.readingSignal ||
+        peer.failed ||
+        peer.rtc.signalingState !== 'have-local-offer'
+      )
+        return
+      peer.readingSignal = true
+      try {
+        await peer.rtc.setRemoteDescription({ type: 'answer', sdp })
+      } catch {
+        peer.failed = true
+      }
+    }
+
+    async function poll() {
+      let next = 900
+      try {
+        const ready = Array.from(peers)
+          .filter(([, { channel }]) => channel?.readyState === 'open')
+          .map(([id]) => id)
+        const room = await request(
+          state.room ? { action: 'poll', ready } : { action: 'join' },
+        )
+        if (abort.signal.aborted) return
+        if ('status' in room) {
+          clearRoom()
+          update(room.status === 'full' ? 'full' : 'retrying')
+          next = room.status === 'full' ? 4000 : 900
+          return
+        }
+
+        if (state.room?.hostId !== room.hostId) {
+          clearRoom()
+          selfJoinedAt = Date.now()
+        }
+        state.room = room
+        const hosting = room.self.id === room.hostId
+        for (const id of Array.from(peers.keys())) {
+          if (!room.members.some((member) => member.id === id)) close(id)
+        }
+
+        if (hosting) {
+          for (const member of room.members) {
+            if (member.id !== room.self.id && !peers.has(member.id)) {
+              void connect(room, member.id).catch(() => undefined)
+            }
+          }
+          for (const { from, sdp } of room.signals) {
+            const peer = peers.get(from)
+            if (peer) void acceptAnswer(peer, sdp)
+          }
+        } else {
+          const offer = room.signals.find(({ from }) => from === room.hostId)
+          if (offer && !peers.has(room.hostId)) {
+            void connect(room, room.hostId, offer.sdp).catch(() => undefined)
           }
         }
-        await peer.setRemoteDescription(offer)
-        await peer.setLocalDescription(await peer.createAnswer())
-      } else {
-        bindChannel(
-          active,
-          peer.createDataChannel('friend-play', {
-            ordered: false,
-            maxRetransmits: 0,
-          }),
-        )
-        await peer.setLocalDescription(await peer.createOffer())
+
+        const now = Date.now()
+        for (const peer of Array.from(peers.values())) {
+          if (peer.channel?.readyState === 'open') {
+            send(peer, { type: 'ping', time: performance.now() })
+            if (!peer.path) {
+              void peer.rtc
+                .getStats()
+                .then((stats) => {
+                  peer.path = selectedPath(stats)
+                })
+                .catch(() => undefined)
+            }
+          }
+        }
+
+        const host = peers.get(room.hostId)
+        const healthy =
+          host?.channel?.readyState === 'open' && now - host.lastHeard < 12_000
+        if (
+          !hosting &&
+          !healthy &&
+          (host?.failed ||
+            host?.rtc.connectionState === 'failed' ||
+            now - (host?.started ?? selfJoinedAt) > 32_000)
+        ) {
+          await sendLeave()
+          clearRoom()
+          token = crypto.randomUUID()
+          selfJoinedAt = Date.now()
+          update(++retries <= 1 ? 'retrying' : 'failed')
+          next = 1000
+          return
+        }
+
+        const connected = hosting ? ready.length > 0 : healthy
+        update(connected ? 'connected' : hosting ? 'hosting' : 'connecting')
+        next = hosting
+          ? room.members.length === roomCapacity &&
+            ready.length === roomCapacity - 1
+            ? 2800
+            : 1500
+          : connected
+            ? 2800
+            : 850
+      } catch {
+        update('retrying')
+        next = 2500
+      } finally {
+        if (!abort.signal.aborted && lastStatus !== 'failed') {
+          timer = window.setTimeout(() => void poll(), next)
+        }
       }
-
-      await waitForIce(peer, active.abort.signal)
-      if (current.current !== active || !peer.localDescription) return
-      setLocalSignal(
-        JSON.stringify({
-          ...peer.localDescription.toJSON(),
-          version: protocolVersion,
-        }),
-      )
-      setPhase('sharing')
-    } catch (error) {
-      if (session && current.current !== session) return
-      finish(
-        'failed',
-        error instanceof Error && error.name === 'Error'
-          ? error.message
-          : 'Couldn’t prepare a connection. Start over and use a fresh invite.',
-      )
     }
-  }
 
-  async function acceptAnswer(text: string) {
-    const session = current.current
-    if (!session) return
-    setError('')
-
-    const answer = readSignal(text, 'answer')
-    if (!answer) return
-
-    setPhase('connecting')
-    try {
-      await session.peer.setRemoteDescription(answer)
-    } catch {
-      if (current.current !== session) return
-      setPhase('sharing')
-      setError(
-        'This answer couldn’t be applied. Copy the answer for this invite and try again.',
-      )
+    function stop() {
+      window.clearTimeout(timer)
+      abort.abort()
+      clearRoom()
+      void sendLeave()
     }
-  }
 
-  return {
-    phase,
-    localSignal,
-    error,
-    remoteInput,
-    rtt,
-    path,
-    sendInputs,
-    start,
-    acceptAnswer,
-    reset: () => finish('idle'),
-    disconnect: () => finish('closed'),
-  }
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted) join()
+    }
+
+    let selfJoinedAt = Date.now()
+    window.addEventListener('pagehide', stop)
+    window.addEventListener('pageshow', restore)
+    void poll()
+    return () => {
+      window.removeEventListener('pagehide', stop)
+      window.removeEventListener('pageshow', restore)
+      if (!abort.signal.aborted) stop()
+      if (session.current === state) session.current = undefined
+    }
+  }, [join, run])
+
+  return { ...view, session, join, leave }
 }
