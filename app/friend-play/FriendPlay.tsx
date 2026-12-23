@@ -62,7 +62,7 @@ export function FriendPlay() {
   const [delay, setDelay] = useState(0)
   const [predict, setPredict] = useState(true)
   const connection = useFriendConnection(delay)
-  const { phase, localSignal, error, rtt } = connection
+  const { phase, localSignal, error, rtt, path } = connection
   const isHost = role === 'host'
   const connected = phase === 'connected'
   const playing = connected || phase === 'reconnecting'
@@ -106,6 +106,14 @@ export function FriendPlay() {
               />
               {status}
             </span>
+            {connected && path && (
+              <span
+                className="text-neutral-600 dark:text-neutral-300"
+                title="WebRTC connection path"
+              >
+                {path}
+              </span>
+            )}
             <span
               className="min-w-20 text-right tabular-nums text-neutral-600 dark:text-neutral-300"
               title="Ping round-trip time"
@@ -287,8 +295,8 @@ export function FriendPlay() {
         )}
 
         <p className="border-t border-neutral-200 pt-4 text-sm text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">
-          This demo uses STUN to find a direct connection. The connection can
-          fail on networks that require a TURN relay.
+          The browsers try a direct connection first. A TURN relay can carry the
+          match when a direct connection is blocked.
         </p>
       </section>
     </div>
