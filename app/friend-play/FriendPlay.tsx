@@ -10,7 +10,7 @@ export function FriendPlay() {
   const [delay, setDelay] = useState(0)
   const [predict, setPredict] = useState(true)
   const connection = useFriendConnection(delay)
-  const { status, self, hostId, players, rtt, path } = connection
+  const { status, self, hostId, players, rtt, path, failure } = connection
   const active = status === 'hosting' || status === 'connected'
   const canJoin = status === 'left' || status === 'failed'
   const statusText = {
@@ -101,7 +101,7 @@ export function FriendPlay() {
           {status === 'full'
             ? 'This arena has four players. You’ll join automatically when a place opens.'
             : status === 'failed'
-              ? 'Couldn’t connect to the arena. Try joining again.'
+              ? failure ?? 'Couldn’t connect to the arena. Try joining again.'
               : 'Send this page to friends to play together. Everyone joins the same arena.'}
         </p>
         {status === 'connected' && (
