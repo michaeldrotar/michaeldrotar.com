@@ -10,8 +10,8 @@ export const boardSize = 48
 export const blockSize = 7
 
 export const fullChargeTicks = Math.round(dashChargeSeconds / physicsStep)
+export const releaseEffectTicks = 24
 const perfectWindowTicks = 5
-const releaseEffectTicks = 24
 const turtleSpeed = 0.5
 const perfectBonus = 1.25
 const dashSpeed = 78
