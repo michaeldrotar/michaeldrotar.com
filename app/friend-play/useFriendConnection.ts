@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { isRoundFrame } from './sumo'
-import type { PlayerInput, Role, RoundFrame, Vector } from './sumo'
+import { isInputBatch } from './rollback'
+import type { InputBatch } from './rollback'
+import type { Role } from './sumo'
 
 type Phase =
   | 'idle'
@@ -12,21 +13,13 @@ type Phase =
   | 'closed'
   | 'failed'
 
-export type GameMessage =
-  | { type: 'input'; round: number; input: PlayerInput }
-  | { type: 'frame'; frame: RoundFrame }
-
-export type RemoteInput = {
-  round: number
-  input: PlayerInput
-  receivedAt: number
+const protocolVersion = 3
+type Packet = (({ type: 'input' } & InputBatch) | { type: 'ping' | 'pong' }) & {
+  id: number
 }
-
-type Packet = (GameMessage | { type: 'ping' | 'pong' }) & { id: number }
 
 type Session = {
   peer: RTCPeerConnection
-  role: Role
   abort: AbortController
   channel?: RTCDataChannel
   lastGameId: number
@@ -40,14 +33,6 @@ function parseJson<T>(text: string): T | undefined {
   } catch {
     return undefined
   }
-}
-
-function isDirection(direction: Vector | undefined) {
-  return Boolean(
-    direction &&
-      [-1, 0, 1].includes(direction.x) &&
-      [-1, 0, 1].includes(direction.y),
-  )
 }
 
 function waitForIce(peer: RTCPeerConnection, signal: AbortSignal) {
@@ -86,8 +71,7 @@ export function useFriendConnection(delay: number) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [localSignal, setLocalSignal] = useState('')
   const [error, setError] = useState('')
-  const [remoteFrame, setRemoteFrame] = useState<RoundFrame>()
-  const remoteInput = useRef<RemoteInput>()
+  const remoteInput = useRef<InputBatch>()
   const [rtt, setRtt] = useState<number>()
   const current = useRef<Session | null>(null)
   const delayRef = useRef(delay)
@@ -110,16 +94,19 @@ export function useFriendConnection(delay: number) {
     dispose()
     setPhase(next)
     setLocalSignal('')
-    setRemoteFrame(undefined)
     remoteInput.current = undefined
     setRtt(undefined)
     setError(message)
   }
 
   function readSignal(text: string, type: 'offer' | 'answer') {
-    const value = parseJson<RTCSessionDescriptionInit>(text)
+    const value = parseJson<RTCSessionDescriptionInit & { version?: number }>(
+      text,
+    )
     if (value?.type === type && typeof value.sdp === 'string' && value.sdp) {
-      return { type, sdp: value.sdp }
+      if (value.version === protocolVersion) return { type, sdp: value.sdp }
+      setError('Both players need to open the same version of Friend Play.')
+      return
     }
     const label = type === 'offer' ? 'invite' : 'answer'
     setError(`Paste the entire ${label} copied from your friend’s page.`)
@@ -128,6 +115,7 @@ export function useFriendConnection(delay: number) {
   const send = useCallback((session: Session, packet: Packet) => {
     const { channel } = session
     if (!channel || channel.readyState !== 'open') return
+    const payload = JSON.stringify(packet)
 
     const deliver = () => {
       if (
@@ -136,9 +124,9 @@ export function useFriendConnection(delay: number) {
         channel.bufferedAmount < 4096
       ) {
         try {
-          channel.send(JSON.stringify(packet))
+          channel.send(payload)
         } catch {
-          // The channel can close while a snapshot is being sent.
+          // The channel can close before a delayed packet is sent.
         }
       }
     }
@@ -147,11 +135,12 @@ export function useFriendConnection(delay: number) {
     else deliver()
   }, [])
 
-  const sendGame = useCallback(
-    (message: GameMessage) => {
+  const sendInputs = useCallback(
+    (batch: InputBatch) => {
       if (current.current) {
         send(current.current, {
-          ...message,
+          ...batch,
+          type: 'input',
           id: performance.now(),
         })
       }
@@ -200,7 +189,7 @@ export function useFriendConnection(delay: number) {
       if (
         current.current !== session ||
         typeof data !== 'string' ||
-        data.length > 512
+        data.length > 1024
       )
         return
 
@@ -211,32 +200,13 @@ export function useFriendConnection(delay: number) {
       } else if (packet.type === 'pong' && packet.id === session.pingAt) {
         session.pongAt = performance.now()
         setRtt(Math.round(session.pongAt - session.pingAt))
-      } else if (packet.id > session.lastGameId) {
-        if (
-          session.role === 'guest' &&
-          packet.type === 'frame' &&
-          isRoundFrame(packet.frame)
-        ) {
-          session.lastGameId = packet.id
-          setRemoteFrame(packet.frame)
-        } else if (session.role === 'host' && packet.type === 'input') {
-          const { input, round } = packet
-          if (
-            !Number.isSafeInteger(round) ||
-            !input ||
-            !isDirection(input.direction) ||
-            (input.dash !== undefined &&
-              (!Number.isFinite(input.dash?.id) ||
-                !isDirection(input.dash?.direction)))
-          )
-            return
-          session.lastGameId = packet.id
-          remoteInput.current = {
-            input,
-            round,
-            receivedAt: performance.now(),
-          }
-        }
+      } else if (
+        packet.type === 'input' &&
+        packet.id > session.lastGameId &&
+        isInputBatch(packet)
+      ) {
+        session.lastGameId = packet.id
+        remoteInput.current = packet
       }
     }
   }
@@ -260,7 +230,6 @@ export function useFriendConnection(delay: number) {
       })
       const active: Session = {
         peer,
-        role,
         abort: new AbortController(),
         lastGameId: -1,
         pingAt: -1,
@@ -320,7 +289,12 @@ export function useFriendConnection(delay: number) {
 
       await waitForIce(peer, active.abort.signal)
       if (current.current !== active || !peer.localDescription) return
-      setLocalSignal(JSON.stringify(peer.localDescription.toJSON()))
+      setLocalSignal(
+        JSON.stringify({
+          ...peer.localDescription.toJSON(),
+          version: protocolVersion,
+        }),
+      )
       setPhase('sharing')
     } catch (error) {
       if (session && current.current !== session) return
@@ -357,10 +331,9 @@ export function useFriendConnection(delay: number) {
     phase,
     localSignal,
     error,
-    remoteFrame,
     remoteInput,
     rtt,
-    sendGame,
+    sendInputs,
     start,
     acceptAnswer,
     reset: () => finish('idle'),

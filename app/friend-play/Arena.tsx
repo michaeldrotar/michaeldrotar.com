@@ -1,96 +1,62 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { KeyboardEvent, RefObject } from 'react'
-import {
-  advanceRound,
-  blockSize,
-  boardSize,
-  dashRecharge,
-  fieldHeight,
-  isDashing,
-  neutral,
-  roundFrame,
-  startRound,
-} from './sumo'
-import type { Dash, PlayerInput, Role, RoundFrame } from './sumo'
-import type { GameMessage, RemoteInput } from './useFriendConnection'
+import { blockSize, boardSize, fieldHeight, input, neutral } from './sumo'
+import type { PlayerInput, Role } from './sumo'
+import type { InputBatch } from './rollback'
+import { useSumoGame } from './useSumoGame'
 
 const colors = { host: 'bg-red-500', guest: 'bg-sky-500' }
-const movementKeys = new Set([
-  'w',
-  'a',
-  's',
-  'd',
-  'arrowup',
-  'arrowleft',
-  'arrowdown',
-  'arrowright',
+const directionButtons = input.left | input.right | input.up | input.down
+const movement = new Map([
+  ['a', input.left],
+  ['arrowleft', input.left],
+  ['d', input.right],
+  ['arrowright', input.right],
+  ['w', input.up],
+  ['arrowup', input.up],
+  ['s', input.down],
+  ['arrowdown', input.down],
 ])
-const physicsStep = 1 / 120
-const packetInterval = 40
-type DashRequest = { round: number; dash: Dash }
 
-function direction(keys: Set<string>) {
-  const pressed = (letter: string, arrow: string) =>
-    Number(keys.has(letter) || keys.has(arrow))
-  return {
-    x: pressed('d', 'arrowright') - pressed('a', 'arrowleft'),
-    y: pressed('s', 'arrowdown') - pressed('w', 'arrowup'),
-  }
-}
-
-function playerInput(
-  keys: Set<string>,
-  request: DashRequest | undefined,
-  round: number,
-): PlayerInput {
-  return {
-    direction: direction(keys),
-    // Repeat a press briefly on the lossy channel. The host consumes each ID once.
-    dash:
-      request?.round === round && performance.now() - request.dash.id < 400
-        ? request.dash
-        : undefined,
-  }
+function buttons(keys: Map<string, PlayerInput>) {
+  let state = neutral
+  for (const button of Array.from(keys.values())) state |= button
+  return state
 }
 
 export function Arena({
   role,
   playing,
   connected,
-  remoteFrame,
+  predict,
   remoteInput,
-  sendGame,
+  sendInputs,
 }: {
   role: Role
   playing: boolean
   connected: boolean
-  remoteFrame: RoundFrame | undefined
-  remoteInput: RefObject<RemoteInput | undefined>
-  sendGame: (message: GameMessage) => void
+  predict: boolean
+  remoteInput: RefObject<InputBatch | undefined>
+  sendInputs: (batch: InputBatch) => void
 }) {
-  const world = useRef<ReturnType<typeof startRound>>()
-  const [hostFrame, setHostFrame] = useState(() => roundFrame(startRound()))
-  const keys = useRef(new Set<string>())
-  const dashRequest = useRef<DashRequest>()
+  const keys = useRef(new Map<string, PlayerInput>())
+  const dashEdges = useRef<PlayerInput[]>([])
   const clearKeys = useCallback(() => {
     keys.current.clear()
-    dashRequest.current = undefined
+    dashEdges.current = []
   }, [])
-  const guestRound =
-    remoteFrame && !remoteFrame.countdown && !remoteFrame.fallen
-      ? remoteFrame.round
-      : undefined
-
-  const sendGuestInput = useCallback(
-    (round: number) => {
-      sendGame({
-        type: 'input',
-        round,
-        input: playerInput(keys.current, dashRequest.current, round),
-      })
-    },
-    [sendGame],
+  const readInput = useCallback(
+    () => dashEdges.current.shift() ?? buttons(keys.current),
+    [],
   )
+  const game = useSumoGame({
+    role,
+    connected,
+    predict,
+    remoteInput,
+    sendInputs,
+    readInput,
+  })
 
   useEffect(() => {
     if (!connected) return
@@ -101,65 +67,14 @@ export function Arena({
     }
   }, [clearKeys, connected])
 
-  useEffect(() => {
-    if (!connected || role !== 'guest' || guestRound === undefined) return
-    const sendInput = () => sendGuestInput(guestRound)
-    sendInput()
-    const timer = window.setInterval(sendInput, packetInterval)
-    return () => window.clearInterval(timer)
-  }, [connected, guestRound, role, sendGuestInput])
-
-  useEffect(() => {
-    if (!connected || role !== 'host') return
-
-    let round = world.current ?? startRound()
-    let previousTime = performance.now()
-    let lastSent = -Infinity
-    let elapsed = 0
-    let animation: number
-
-    function simulate(time: number) {
-      const input = remoteInput.current
-      const localInput = playerInput(
-        keys.current,
-        dashRequest.current,
-        round.round,
-      )
-      elapsed += Math.max(0, Math.min((time - previousTime) / 1000, 0.08))
-      previousTime = time
-
-      while (elapsed >= physicsStep) {
-        const guestInput =
-          input?.round === round.round && time - input.receivedAt < 500
-            ? input.input
-            : neutral
-        round = advanceRound(round, localInput, guestInput, physicsStep)
-        elapsed -= physicsStep
-      }
-      world.current = round
-
-      const snapshot = roundFrame(round)
-      setHostFrame(snapshot)
-      if (time - lastSent >= packetInterval) {
-        sendGame({ type: 'frame', frame: snapshot })
-        lastSent = time
-      }
-      animation = window.requestAnimationFrame(simulate)
-    }
-
-    animation = window.requestAnimationFrame(simulate)
-    return () => window.cancelAnimationFrame(animation)
-  }, [connected, remoteInput, role, sendGame])
-
   const other = role === 'host' ? 'guest' : 'host'
   const sides = [role, other] as const
-  const frame = playing
-    ? role === 'host'
-      ? hostFrame
-      : remoteFrame
-    : undefined
+  const frame = playing ? game?.frame : undefined
   const fallen = frame?.fallen
-  const dashCooldown = frame?.[role].dashCooldown ?? 0
+  const round = frame?.round
+  useEffect(() => {
+    dashEdges.current = []
+  }, [fallen, round])
   const result =
     fallen === 'both'
       ? 'Both fell!'
@@ -168,31 +83,41 @@ export function Arena({
         : 'You win!'
 
   function handleKey(event: KeyboardEvent<HTMLDivElement>) {
-    const key = event.key.toLowerCase()
     if (!connected) return
-    if (event.type === 'keyup') {
-      keys.current.delete(key)
-      return
-    }
-    if (event.altKey || event.ctrlKey || event.metaKey) return
+    const key = event.key.toLowerCase()
+    const dashKey = key === 'shift' || key === ' '
+    const button = dashKey ? input.dash : movement.get(key)
+    if (button === undefined) return
+    const identity = event.code || key
+    const previous = buttons(keys.current)
 
-    if (movementKeys.has(key)) {
+    if (event.type === 'keyup') {
+      keys.current.delete(identity)
+    } else {
+      if (event.altKey || event.ctrlKey || event.metaKey) return
       event.preventDefault()
-      keys.current.add(key)
-    } else if (
-      key === 'shift' &&
-      !event.repeat &&
+      if (
+        event.repeat ||
+        (dashKey &&
+          (!frame ||
+            frame.countdown ||
+            fallen ||
+            !(previous & directionButtons)))
+      )
+        return
+      keys.current.set(identity, button)
+    }
+
+    const next = buttons(keys.current)
+    if (
+      dashKey &&
+      (previous ^ next) & input.dash &&
       frame &&
       !frame.countdown &&
-      !frame.fallen
+      !fallen
     ) {
-      const aim = direction(keys.current)
-      if (!aim.x && !aim.y) return
-      dashRequest.current = {
-        round: frame.round,
-        dash: { id: performance.now(), direction: aim },
-      }
-      if (role === 'guest') sendGuestInput(frame.round)
+      // Preserve a tap whose press and release both land between simulation steps.
+      dashEdges.current.push(next)
     }
   }
 
@@ -219,14 +144,14 @@ export function Arena({
         </div>
         {frame &&
           sides.map((player) => {
-            const { x, y } = frame[player]
+            const { x, y, windup, burst } = frame[player]
             const falling = fallen === player || fallen === 'both'
             const depth = falling ? frame.fall : 0
             return (
               <div
                 aria-hidden="true"
                 key={`${frame.round}-${player}`}
-                className={`absolute aspect-square -translate-x-1/2 -translate-y-1/2 ${role === 'guest' ? 'motion-safe:transition-[left,top] motion-safe:duration-75 motion-safe:ease-linear' : ''}`}
+                className="absolute aspect-square -translate-x-1/2 -translate-y-1/2"
                 style={{
                   width: `${blockSize}%`,
                   left: `${x}%`,
@@ -234,7 +159,7 @@ export function Arena({
                 }}
               >
                 <div
-                  className={`size-full rounded-[22%] border border-white/30 [box-shadow:inset_0_-0.3rem_0_#0004,0_0.15rem_0.4rem_#0008] ${colors[player]} ${player === role ? 'ring-2 ring-white' : ''} ${isDashing(frame[player]) && !fallen ? 'brightness-150' : ''}`}
+                  className={`size-full rounded-[22%] border border-white/30 [box-shadow:inset_0_-0.3rem_0_#0004,0_0.15rem_0.4rem_#0008] ${colors[player]} ${player === role ? 'ring-2 ring-white' : ''} ${windup && !fallen ? 'brightness-150 drop-shadow-[0_0_0.45rem_#facc15]' : burst && !fallen ? 'brightness-125' : ''}`}
                   style={{
                     transform: `scale(${1 - depth * 0.88})`,
                     opacity: 1 - depth,
@@ -273,8 +198,10 @@ export function Arena({
           className="text-neutral-600 dark:text-neutral-300"
         >
           Focus the arena and move with <strong>WASD</strong> or the{' '}
-          <strong>arrow keys</strong>. Hold a direction and tap{' '}
-          <strong>Shift</strong> to dash.
+          <strong>arrow keys</strong>. Hold a direction and press{' '}
+          <strong>Space</strong> or <strong>Shift</strong> to wind up a dash.
+          Hold for 0.1 seconds for full range, or release early for a shorter
+          burst.
         </p>
         {playing && (
           <div className="flex gap-4">
@@ -290,16 +217,12 @@ export function Arena({
           </div>
         )}
       </div>
-      {frame && !frame.countdown && !fallen && (
-        <div className="mt-3 flex items-center gap-3 text-sm text-neutral-600 dark:text-neutral-300">
-          <span>{dashCooldown ? 'Dash recharging' : 'Dash ready'}</span>
-          <progress
-            aria-label="Dash charge"
-            max={dashRecharge}
-            value={dashRecharge - dashCooldown}
-            className="w-24 accent-red-500"
-          />
-        </div>
+      {playing && game && (game.waiting || game.lastRollback > 0) && (
+        <p className="mt-3 text-sm text-neutral-600 dark:text-neutral-300">
+          {game.waiting
+            ? 'Waiting for the other player’s input…'
+            : `Last rollback: ${game.lastRollback} ${game.lastRollback === 1 ? 'tick' : 'ticks'}`}
+        </p>
       )}
     </>
   )
