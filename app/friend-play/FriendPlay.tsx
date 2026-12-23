@@ -120,8 +120,8 @@ export function FriendPlay() {
           {canJoin ? 'Join arena' : 'Leave arena'}
         </button>
         <p className="border-t border-neutral-200 pt-4 text-sm text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">
-          When you fall, your block returns to a clear spot. Other players can
-          bump it during your countdown.
+          When you fall, your block returns to a clear spot and stays anchored
+          until your countdown ends.
         </p>
       </section>
     </div>
