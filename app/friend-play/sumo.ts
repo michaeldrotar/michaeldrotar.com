@@ -238,12 +238,18 @@ function collide(
     (host.vy + hostBoost.y - guest.vy - guestBoost.y) * ny
   if (closingSpeed <= 0) return
 
-  // Whoever drove the two together shares the credit for the impact.
-  const causes = drivers(host, hostBoost, nx, ny)
-  for (const [id, speed] of Object.entries(
-    drivers(guest, guestBoost, -nx, -ny),
-  ))
-    causes[id] = (causes[id] ?? 0) + speed
+  // An anchored fighter causes the whole rebound off it. Otherwise whoever
+  // drove the two together shares the credit for the impact.
+  const anchored = [host, guest].find(({ spawn }) => spawn)
+  const causes = anchored
+    ? { [anchored.id]: closingSpeed }
+    : drivers(host, hostBoost, nx, ny)
+  if (!anchored) {
+    for (const [id, speed] of Object.entries(
+      drivers(guest, guestBoost, -nx, -ny),
+    ))
+      causes[id] = (causes[id] ?? 0) + speed
+  }
   const totalCause = sum(causes)
 
   const dashImpact =
