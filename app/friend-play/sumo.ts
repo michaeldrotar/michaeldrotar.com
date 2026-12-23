@@ -20,6 +20,8 @@ export const fallTicks = Math.round(1.2 / physicsStep)
 export const spawnTicks = Math.round(3 / physicsStep)
 // Precomputed for one 120 Hz step so both peers use the same damping value.
 const damping = 0.9732801314671757
+// Slower motion than this earns no credit.
+const knockFloor = 0.1
 const center = { x: 50, y: fieldHeight / 2 }
 
 export type Body = Vector & {
@@ -37,6 +39,9 @@ export type Fighter = Body & {
   id: string
   name?: string
   seat: number
+  score: number
+  // The part of this fighter's velocity that each other player caused.
+  knocks: Record<string, Vector>
   spawn: number
   fall: number
 }
@@ -53,7 +58,7 @@ export function copyArena(state: ArenaState): ArenaState {
 
 export function spawnFighter(
   state: ArenaState,
-  member: Pick<Fighter, 'id' | 'seat' | 'name'>,
+  member: Pick<Fighter, 'id' | 'seat' | 'name' | 'score'>,
 ) {
   // Each point is clear of the edge and at least a block width from its neighbors.
   // At most three other fighters can occupy the grid.
@@ -81,6 +86,8 @@ export function spawnFighter(
       id: member.id,
       name: member.name,
       seat: member.seat,
+      score: member.score,
+      knocks: {},
       x,
       y,
       vx: 0,
@@ -98,6 +105,33 @@ export function spawnFighter(
   throw new Error('No clear spawn point')
 }
 
+function scaleVelocity(body: Fighter, factor: number) {
+  body.vx *= factor
+  body.vy *= factor
+  const knocks: Fighter['knocks'] = {}
+  for (const [id, { x, y }] of Object.entries(body.knocks)) {
+    if (Math.hypot(x, y) * factor > knockFloor)
+      knocks[id] = { x: x * factor, y: y * factor }
+  }
+  body.knocks = knocks
+}
+
+// Splits a fighter's speed toward (nx, ny) between the players driving it there.
+function drivers(body: Fighter, boost: Vector, nx: number, ny: number) {
+  const speeds: Record<string, number> = {}
+  let own = (body.vx + boost.x) * nx + (body.vy + boost.y) * ny
+  for (const [id, { x, y }] of Object.entries(body.knocks)) {
+    const speed = x * nx + y * ny
+    own -= speed
+    if (speed > knockFloor) speeds[id] = speed
+  }
+  if (own > knockFloor) speeds[body.id] = own
+  return speeds
+}
+
+const sum = (speeds: Record<string, number>) =>
+  Object.values(speeds).reduce((total, speed) => total + speed, 0)
+
 function drift(body: Body, seconds: number) {
   body.x += body.vx * seconds
   body.y += body.vy * seconds
@@ -113,7 +147,7 @@ export function isTurtled(body: Body) {
   )
 }
 
-function releaseCharge(body: Body, x: number, y: number, length: number) {
+function releaseCharge(body: Fighter, x: number, y: number, length: number) {
   body.perfect = isPerfectCharge(body.chargeTicks)
   body.releaseTicks = releaseEffectTicks
   body.burst = length
@@ -124,13 +158,10 @@ function releaseCharge(body: Body, x: number, y: number, length: number) {
   body.chargeTicks = 0
   body.aimX = length ? x / length : 0
   body.aimY = length ? y / length : 0
-  if (!length) {
-    body.vx = 0
-    body.vy = 0
-  }
+  if (!length) scaleVelocity(body, 0)
 }
 
-function move(body: Body, buttons: PlayerInput): Vector {
+function move(body: Fighter, buttons: PlayerInput): Vector {
   const seconds = physicsStep
   const x =
     Number(Boolean(buttons & input.right)) -
@@ -141,10 +172,7 @@ function move(body: Body, buttons: PlayerInput): Vector {
   body.releaseTicks = Math.max(0, body.releaseTicks - 1)
   if (buttons & input.dash) {
     if (!body.chargeTicks) {
-      if (!isTurtled(body)) {
-        body.vx *= turtleSpeed
-        body.vy *= turtleSpeed
-      }
+      if (!isTurtled(body)) scaleVelocity(body, turtleSpeed)
       body.releaseTicks = 0
       body.burst = 0
     }
@@ -158,8 +186,9 @@ function move(body: Body, buttons: PlayerInput): Vector {
 
   const drive = isTurtled(body) ? 120 * turtleSpeed : body.burst ? 28 : 120
   const acceleration = (drive * seconds) / Math.max(1, length)
-  body.vx = (body.vx + x * acceleration) * damping
-  body.vy = (body.vy + y * acceleration) * damping
+  body.vx += x * acceleration
+  body.vy += y * acceleration
+  scaleVelocity(body, damping)
   drift(body, seconds)
 
   const speed = body.burst ? dashSpeed * (body.perfect ? perfectBonus : 1) : 0
@@ -209,6 +238,14 @@ function collide(
     (host.vy + hostBoost.y - guest.vy - guestBoost.y) * ny
   if (closingSpeed <= 0) return
 
+  // Whoever drove the two together shares the credit for the impact.
+  const causes = drivers(host, hostBoost, nx, ny)
+  for (const [id, speed] of Object.entries(
+    drivers(guest, guestBoost, -nx, -ny),
+  ))
+    causes[id] = (causes[id] ?? 0) + speed
+  const totalCause = sum(causes)
+
   const dashImpact =
     hostBoost.x * nx + hostBoost.y * ny > 0 ||
     guestBoost.x * nx + guestBoost.y * ny < 0
@@ -228,14 +265,40 @@ function collide(
     }
     body.vx += inverseWeight * nx * impulse
     body.vy += inverseWeight * ny * impulse
+    body.knocks = { ...body.knocks }
+    for (const [id, speed] of Object.entries(causes)) {
+      if (id === body.id) continue
+      const push = (inverseWeight * impulse * speed) / totalCause
+      const { x, y } = body.knocks[id] ?? { x: 0, y: 0 }
+      body.knocks[id] = { x: x + nx * push, y: y + ny * push }
+    }
   }
 }
 
-function offBoard(body: Body) {
-  return (
-    Math.abs(body.x - center.x) > boardSize / 2 ||
-    Math.abs(body.y - center.y) > boardSize / 2
+// Points outward past each edge the body has crossed.
+function overEdge(body: Body): Vector {
+  const beyond = (offset: number) =>
+    Math.abs(offset) > boardSize / 2 ? Math.sign(offset) : 0
+  return { x: beyond(body.x - center.x), y: beyond(body.y - center.y) }
+}
+
+function scoreFall(
+  state: ArenaState,
+  fallen: Fighter,
+  boost: Vector,
+  edge: Vector,
+) {
+  const { [fallen.id]: own = 0, ...pushes } = drivers(
+    fallen,
+    boost,
+    edge.x,
+    edge.y,
   )
+  const pushed = sum(pushes)
+  // Nobody scores when a player mostly carried themselves over the edge.
+  if (pushed <= own) return
+  for (const fighter of state.fighters)
+    fighter.score += (pushes[fighter.id] ?? 0) / pushed
 }
 
 export function advanceArena(state: ArenaState, inputs: ArenaInputs) {
@@ -264,8 +327,15 @@ export function advanceArena(state: ArenaState, inputs: ArenaInputs) {
     }
   }
 
-  for (const { fighter } of active) {
-    if (fighter.spawn) fighter.spawn--
-    else if (offBoard(fighter)) fighter.fall = 1
+  for (const { fighter, boost } of active) {
+    if (fighter.spawn) {
+      fighter.spawn--
+      continue
+    }
+    const edge = overEdge(fighter)
+    if (edge.x || edge.y) {
+      fighter.fall = 1
+      scoreFall(state, fighter, boost, edge)
+    }
   }
 }

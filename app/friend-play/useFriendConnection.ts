@@ -44,6 +44,7 @@ type Session = {
   peers: Map<string, Peer>
   inputs: Map<string, InputBatch>
   snapshot?: Snapshot
+  scores: Map<string, number>
   send: (peer: Peer, packet: Packet) => void
   isReady: (id: string) => boolean
 }
@@ -171,6 +172,7 @@ export function useFriendConnection(delay: number) {
     const state: Session = {
       peers,
       inputs: new Map(),
+      scores: new Map(),
       send,
       isReady: (id) => isHealthy(peers.get(id), Date.now()),
     }

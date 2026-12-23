@@ -11,6 +11,10 @@ const fighter = z.object({
   id: z.uuid(),
   name: playerName.optional(),
   seat: tick.max(roomCapacity - 1),
+  score: z.number().nonnegative().default(0),
+  knocks: z
+    .record(z.uuid(), z.object({ x: z.number(), y: z.number() }))
+    .default({}),
   x: z.number(),
   y: z.number(),
   vx: z.number(),
