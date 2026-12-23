@@ -1,4 +1,10 @@
-import { advanceArena, fullChargeTicks, input, spawnFighter } from './sumo'
+import {
+  advanceArena,
+  fullChargeTicks,
+  input,
+  spawnFighter,
+  spawnTicks,
+} from './sumo'
 import type { ArenaInputs, ArenaState } from './sumo'
 
 type Start = { x: number; y?: number; vx?: number }
@@ -48,6 +54,15 @@ it('scores nothing for standing still while a player bounces off', () => {
   runUntilFall(state, 'b')
   expect(find(state, 'a').vx).toBeGreaterThan(0)
   expect(scores(state).a).toBe(0)
+})
+
+it('scores for an anchored player when someone bounces off them', () => {
+  const state = arenaWith({ a: { x: 37 }, b: { x: 29 } })
+  find(state, 'a').spawn = spawnTicks
+  find(state, 'b').chargeTicks = fullChargeTicks
+  advanceArena(state, { b: input.right })
+  runUntilFall(state, 'b')
+  expect(scores(state)).toEqual({ a: 1, b: 0 })
 })
 
 it('splits the point by how hard each player hit', () => {
