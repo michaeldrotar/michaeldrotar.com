@@ -71,7 +71,10 @@ export function useSumoGame({
         const { id } = member
         let fighter = arena.fighters.find((fighter) => fighter.id === id)
         if (!fighter) {
-          fighter = spawnFighter(arena, member)
+          fighter = spawnFighter(arena, {
+            ...member,
+            score: network.scores.get(id) ?? 0,
+          })
           arena.fighters.push(fighter)
         }
         if (id === playerId) {
@@ -168,6 +171,8 @@ export function useSumoGame({
         if (hosting) hostStep()
         else guestStep()
       }
+      // Whoever hosts next, or sees a player reconnect, resumes these scores.
+      for (const { id, score } of arena.fighters) network?.scores.set(id, score)
       if (hadSteps && arena.fighters.length && !document.hidden)
         setFrame(copyArena(arena))
     }
