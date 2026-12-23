@@ -14,6 +14,7 @@ type Phase =
   | 'failed'
 
 const protocolVersion = 3
+type ConnectionPath = 'Direct' | 'Relayed'
 type Packet = (({ type: 'input' } & InputBatch) | { type: 'ping' | 'pong' }) & {
   id: number
 }
@@ -32,6 +33,47 @@ function parseJson<T>(text: string): T | undefined {
     return JSON.parse(text) as T
   } catch {
     return undefined
+  }
+}
+
+async function fetchRelayServers(signal: AbortSignal) {
+  if (signal.aborted) return []
+  const controller = new AbortController()
+  const abort = () => controller.abort()
+  const timeout = window.setTimeout(abort, 4500)
+  signal.addEventListener('abort', abort, { once: true })
+  try {
+    const response = await fetch('/api/friend-play/ice', {
+      method: 'POST',
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+    if (response.ok) {
+      const { iceServers } = (await response.json()) as {
+        iceServers?: RTCIceServer[]
+      }
+      if (Array.isArray(iceServers)) return iceServers
+    }
+  } catch {
+    // A credential request failure still allows a direct connection attempt.
+  } finally {
+    window.clearTimeout(timeout)
+    signal.removeEventListener('abort', abort)
+  }
+  return []
+}
+
+function selectedPath(stats: RTCStatsReport): ConnectionPath | undefined {
+  const transport = Array.from(stats.values()).find(
+    (report) => report.type === 'transport' && report.selectedCandidatePairId,
+  )
+  const pair = transport && stats.get(transport.selectedCandidatePairId)
+  const local = pair && stats.get(pair.localCandidateId)
+  const remote = pair && stats.get(pair.remoteCandidateId)
+  if (local && remote) {
+    return local.candidateType === 'relay' || remote.candidateType === 'relay'
+      ? 'Relayed'
+      : 'Direct'
   }
 }
 
@@ -73,6 +115,7 @@ export function useFriendConnection(delay: number) {
   const [error, setError] = useState('')
   const remoteInput = useRef<InputBatch>()
   const [rtt, setRtt] = useState<number>()
+  const [path, setPath] = useState<ConnectionPath>()
   const current = useRef<Session | null>(null)
   const delayRef = useRef(delay)
 
@@ -96,6 +139,7 @@ export function useFriendConnection(delay: number) {
     setLocalSignal('')
     remoteInput.current = undefined
     setRtt(undefined)
+    setPath(undefined)
     setError(message)
   }
 
@@ -156,6 +200,19 @@ export function useFriendConnection(delay: number) {
       session.pingAt = performance.now()
       if (session.pingAt - session.pongAt > 3000) setRtt(undefined)
       send(session, { type: 'ping', id: session.pingAt })
+      void session.peer
+        .getStats()
+        .then((stats) => {
+          if (
+            current.current === session &&
+            session.peer.connectionState === 'connected'
+          ) {
+            setPath(selectedPath(stats))
+          }
+        })
+        .catch(() => {
+          // Stats can be unavailable when the peer is closing.
+        })
     }
 
     ping()
@@ -239,12 +296,22 @@ export function useFriendConnection(delay: number) {
       current.current = active
       setPhase('gathering')
 
+      const relayServers = await fetchRelayServers(active.abort.signal)
+      if (current.current !== active) return
+      if (relayServers.length) {
+        const config = peer.getConfiguration()
+        peer.setConfiguration({
+          ...config,
+          iceServers: [...(config.iceServers ?? []), ...relayServers],
+        })
+      }
+
       peer.onconnectionstatechange = () => {
         if (current.current !== active) return
         if (peer.connectionState === 'failed') {
           finish(
             'failed',
-            'Couldn’t reach your friend directly. Try a fresh invite or a different network.',
+            'Couldn’t connect to your friend. Try a fresh invite or a different network.',
           )
         } else if (peer.connectionState === 'closed') {
           finish('closed')
@@ -253,6 +320,7 @@ export function useFriendConnection(delay: number) {
           current.current.channel?.readyState === 'open'
         ) {
           setRtt(undefined)
+          setPath(undefined)
           setPhase('reconnecting')
         } else if (
           peer.connectionState === 'connected' &&
@@ -333,6 +401,7 @@ export function useFriendConnection(delay: number) {
     error,
     remoteInput,
     rtt,
+    path,
     sendInputs,
     start,
     acceptAnswer,
