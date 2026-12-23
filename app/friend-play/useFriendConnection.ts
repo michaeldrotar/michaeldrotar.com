@@ -591,5 +591,6 @@ export function useFriendConnection(delay: number) {
     }
   }, [join, run])
 
-  return { ...view, session, join, leave }
+  const canJoin = view.status === 'left' || view.status === 'failed'
+  return { ...view, canJoin, session, join, leave }
 }
