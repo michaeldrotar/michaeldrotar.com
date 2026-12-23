@@ -56,11 +56,7 @@ export function useSumoGame({
       const members = network?.room?.members
       if (!network || !members || network.room?.hostId !== hostId) return
       const active = members
-        .filter(
-          ({ id }) =>
-            id === playerId ||
-            network.peers.get(id)?.channel?.readyState === 'open',
-        )
+        .filter(({ id }) => id === playerId || network.isReady(id))
         .sort((first, second) => first.seat - second.seat)
       const activeIds = new Set(active.map(({ id }) => id))
       arena.fighters = arena.fighters.filter(({ id }) => activeIds.has(id))

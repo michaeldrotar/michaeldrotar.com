@@ -2,13 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { sql } from '@vercel/postgres'
 import { z } from 'zod'
 import { roomCapacity, signalLimit } from '../../../friend-play/room'
-import type { Member, RoomResponse, Signal } from '../../../friend-play/room'
+import type { Member, RoomResponse } from '../../../friend-play/room'
+import { leaseMs, matchesOrigin, readRoom, roomKey } from './store'
+import type { Lease, RoomState } from './store'
 
-type Lease = Member & { token: string; seen: number }
-type RoomState = { members: Lease[]; signals: (Signal & { to: string })[] }
-
-const leaseMs = 45_000
-const roomKey = `sumo-v1:${process.env.NODE_ENV === 'production' && process.env.VERCEL_ENV === 'production' ? 'production' : process.env.VERCEL_URL ?? 'local'}`
 const credentials = z.object({ token: z.uuid() })
 const requestSchema = z.discriminatedUnion('action', [
   credentials.extend({ action: z.literal('join') }),
@@ -21,7 +18,7 @@ const requestSchema = z.discriminatedUnion('action', [
     action: z.literal('signal'),
     hostId: z.uuid(),
     to: z.uuid(),
-    sdp: z.string().startsWith('v=0').max(signalLimit),
+    sdp: z.string().startsWith('v=0').max(signalLimit).optional(),
   }),
 ])
 
@@ -107,7 +104,10 @@ function changeRoom(
     state.signals = state.signals.filter(
       ({ from, to }) => from !== self.id || to !== request.to,
     )
-    state.signals.push({ from: self.id, to: request.to, sdp: request.sdp })
+    const link = { from: self.id, to: request.to }
+    state.signals.push(
+      request.sdp ? { ...link, sdp: request.sdp } : { ...link, relay: true },
+    )
   }
 
   return {
@@ -116,7 +116,7 @@ function changeRoom(
     members: state.members.map(publicMember),
     signals: state.signals
       .filter(({ to }) => to === self.id)
-      .map(({ from, sdp }) => ({ from, sdp })),
+      .map(({ to, ...signal }) => signal),
   }
 }
 
@@ -124,10 +124,7 @@ export async function POST(request: Request) {
   const origin = request.headers.get('origin')
   if (
     request.headers.get('sec-fetch-site') === 'cross-site' ||
-    (origin &&
-      origin !== new URL(request.url).origin &&
-      origin !== `https://${request.headers.get('host')}` &&
-      origin !== `http://${request.headers.get('host')}`)
+    (origin && !matchesOrigin(request, origin))
   ) {
     return new Response(null, { status: 403 })
   }
@@ -141,10 +138,7 @@ export async function POST(request: Request) {
     await prepareRoom()
     // Serialize updates across function instances, including simultaneous joins.
     for (let attempt = 0; attempt < 10; attempt++) {
-      const { rows } = await sql<{ version: string; state: RoomState }>`
-        SELECT version, state FROM friend_play_rooms WHERE room_key = ${roomKey}
-      `
-      const { version, state } = rows[0]
+      const { version, state } = await readRoom()
       const response = changeRoom(state, parsed.data, Date.now())
       const result = await sql`
         UPDATE friend_play_rooms SET state = ${JSON.stringify(state)}::jsonb,
