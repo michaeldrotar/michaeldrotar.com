@@ -1,14 +1,26 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { buttonVariants } from '@/components/Button/buttonVariants'
 import { Arena } from './Arena'
+import { maxNameLength, playerName, randomName } from './names'
 import { roomCapacity } from './room'
 import { useFriendConnection } from './useFriendConnection'
 
 export function FriendPlay() {
   const [delay, setDelay] = useState(0)
   const [predict, setPredict] = useState(true)
+  const [name, setName] = useState('')
+  const [editingName, setEditingName] = useState(false)
+  const [draftName, setDraftName] = useState('')
+  const [nameError, setNameError] = useState('')
+  useEffect(() => {
+    let saved: string | null = null
+    try {
+      saved = sessionStorage.getItem('friend-play-name')
+    } catch {}
+    setName(playerName.safeParse(saved).data ?? randomName())
+  }, [])
   const connection = useFriendConnection(delay)
   const { status, self, hostId, players, rtt, path, failure } = connection
   const active = status === 'hosting' || status === 'connected'
@@ -57,7 +69,81 @@ export function FriendPlay() {
           key={`${hostId}-${self?.id}`}
           connection={connection}
           predict={predict}
+          name={name}
         />
+
+        {name &&
+          self &&
+          (editingName ? (
+            <form
+              className="mt-4 flex flex-wrap items-center gap-2"
+              onSubmit={(event) => {
+                event.preventDefault()
+                const next = playerName.safeParse(draftName)
+                if (!next.success) {
+                  setNameError('Enter a name between 1 and 24 characters.')
+                  return
+                }
+                setName(next.data)
+                try {
+                  sessionStorage.setItem('friend-play-name', next.data)
+                } catch {}
+                setEditingName(false)
+              }}
+            >
+              <label htmlFor="player-name" className="sr-only">
+                Player name
+              </label>
+              <input
+                id="player-name"
+                className="min-h-11 w-full max-w-60 rounded-md border-neutral-300 bg-transparent text-base dark:border-neutral-600"
+                autoFocus
+                value={draftName}
+                maxLength={maxNameLength}
+                onChange={(event) => {
+                  setDraftName(event.target.value)
+                  setNameError('')
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setEditingName(false)
+                }}
+              />
+              <button
+                type="submit"
+                className="min-h-11 rounded-md px-3 font-medium text-red-700 dark:text-red-300"
+              >
+                Save
+              </button>
+              <button
+                type="button"
+                className="min-h-11 rounded-md px-3 text-sm"
+                onClick={() => setEditingName(false)}
+              >
+                Cancel
+              </button>
+              {nameError && (
+                <p
+                  role="alert"
+                  className="w-full text-sm text-red-700 dark:text-red-300"
+                >
+                  {nameError}
+                </p>
+              )}
+            </form>
+          ) : (
+            <button
+              type="button"
+              aria-label={`Change player name, ${name}`}
+              className="mt-3 min-h-11 rounded-md text-left text-sm font-semibold underline underline-offset-4"
+              onClick={() => {
+                setDraftName(name)
+                setNameError('')
+                setEditingName(true)
+              }}
+            >
+              {name}
+            </button>
+          ))}
 
         <div className="mt-5 border-t border-neutral-200 pt-4 dark:border-neutral-700">
           <label

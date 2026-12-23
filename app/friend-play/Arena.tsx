@@ -16,6 +16,7 @@ import {
 import type { PlayerInput } from './sumo'
 import type { useFriendConnection } from './useFriendConnection'
 import { useSumoGame } from './useSumoGame'
+import { TouchControls } from './TouchControls'
 
 const colors = ['bg-red-500', 'bg-sky-500', 'bg-lime-500', 'bg-violet-500']
 const movement = new Map([
@@ -38,9 +39,11 @@ function buttons(keys: Map<string, PlayerInput>) {
 export function Arena({
   connection,
   predict,
+  name,
 }: {
   connection: ReturnType<typeof useFriendConnection>
   predict: boolean
+  name: string
 }) {
   const playerId = connection.self?.id
   const keys = useRef(new Map<string, PlayerInput>())
@@ -53,7 +56,7 @@ export function Arena({
     () => dashEdges.current.shift() ?? buttons(keys.current),
     [],
   )
-  const frame = useSumoGame({ connection, predict, readInput })
+  const frame = useSumoGame({ connection, predict, name, readInput })
   const local = frame?.fighters.find(({ id }) => id === playerId)
   const countdown = Math.ceil((local?.spawn ?? 0) * physicsStep)
   const canDash = Boolean(local && !local.spawn && !local.fall)
@@ -74,6 +77,18 @@ export function Arena({
     }
   }, [canDash])
 
+  function setButton(identity: string, button: PlayerInput) {
+    const previous = buttons(keys.current)
+    if (button) keys.current.set(identity, button)
+    else keys.current.delete(identity)
+
+    const next = buttons(keys.current)
+    if ((previous ^ next) & input.dash && canDash) {
+      // Preserve a tap whose press and release both land between simulation steps.
+      dashEdges.current.push(next)
+    }
+  }
+
   function handleKey(event: KeyboardEvent<HTMLDivElement>) {
     if (!local) return
     const key = event.key.toLowerCase()
@@ -81,21 +96,12 @@ export function Arena({
     const button = dashKey ? input.dash : movement.get(key)
     if (button === undefined) return
     const identity = event.code || key
-    const previous = buttons(keys.current)
-
-    if (event.type === 'keyup') {
-      keys.current.delete(identity)
-    } else {
+    if (event.type === 'keyup') setButton(identity, neutral)
+    else {
       if (event.altKey || event.ctrlKey || event.metaKey) return
       event.preventDefault()
       if (event.repeat || (dashKey && !canDash)) return
-      keys.current.set(identity, button)
-    }
-
-    const next = buttons(keys.current)
-    if (dashKey && (previous ^ next) & input.dash && canDash) {
-      // Preserve a tap whose press and release both land between simulation steps.
-      dashEdges.current.push(next)
+      setButton(identity, button)
     }
   }
 
@@ -123,6 +129,7 @@ export function Arena({
         {frame?.fighters.map((fighter) => {
           const { id, seat, x, y, chargeTicks, releaseTicks, perfect, burst } =
             fighter
+          const label = id === playerId ? name : fighter.name
           const depth = fighter.fall / fallTicks
           const perfectWindow =
             !fighter.fall && chargeTicks > 0 && isPerfectCharge(chargeTicks)
@@ -154,6 +161,11 @@ export function Arena({
                     : undefined,
                 }}
               />
+              {label && !fighter.fall && (
+                <span className="absolute left-1/2 top-full mt-1 max-w-[7.5rem] -translate-x-1/2 truncate rounded bg-neutral-950/85 px-1.5 text-sm font-medium text-white">
+                  {label}
+                </span>
+              )}
               {fighter.spawn > 0 && !fighter.fall && (
                 <span className="pointer-events-none absolute inset-0 grid place-items-center text-base font-black leading-none text-white [text-shadow:0_1px_4px_#000] sm:text-2xl">
                   {Math.ceil(fighter.spawn * physicsStep)}
@@ -183,10 +195,19 @@ export function Arena({
           )}
         </div>
       </div>
+      {local && (
+        <TouchControls
+          canDash={canDash}
+          onMove={(direction) => setButton('touch-move', direction)}
+          onDash={(held) =>
+            setButton('touch-dash', held && canDash ? input.dash : neutral)
+          }
+        />
+      )}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
         <p
           id="arena-controls"
-          className="text-neutral-600 dark:text-neutral-300"
+          className="text-neutral-600 dark:text-neutral-300 [@media(any-pointer:coarse)]:sr-only"
         >
           Focus the arena and move with <strong>WASD</strong> or the{' '}
           <strong>arrow keys</strong>. Hold <strong>Space</strong> or{' '}

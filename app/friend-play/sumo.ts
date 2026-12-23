@@ -35,6 +35,7 @@ export type Body = Vector & {
 
 export type Fighter = Body & {
   id: string
+  name?: string
   seat: number
   spawn: number
   fall: number
@@ -52,7 +53,7 @@ export function copyArena(state: ArenaState): ArenaState {
 
 export function spawnFighter(
   state: ArenaState,
-  member: Pick<Fighter, 'id' | 'seat'>,
+  member: Pick<Fighter, 'id' | 'seat' | 'name'>,
 ) {
   // Each point is clear of the edge and at least a block width from its neighbors.
   // At most three other fighters can occupy the grid.
@@ -78,6 +79,7 @@ export function spawnFighter(
 
     return {
       id: member.id,
+      name: member.name,
       seat: member.seat,
       x,
       y,

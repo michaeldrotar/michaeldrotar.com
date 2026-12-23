@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { playerName } from './names'
 import { roomCapacity } from './room'
 import { advanceArena, copyArena } from './sumo'
 import type { ArenaState, PlayerInput } from './sumo'
@@ -8,6 +9,7 @@ const tick = z.number().int().nonnegative()
 const input = tick.max(31)
 const fighter = z.object({
   id: z.uuid(),
+  name: playerName.optional(),
   seat: tick.max(roomCapacity - 1),
   x: z.number(),
   y: z.number(),
@@ -26,6 +28,7 @@ const fighter = z.object({
 export const packetSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('inputs'),
+    name: playerName.optional(),
     sequence: tick.max(Number.MAX_SAFE_INTEGER - inputHistoryLimit),
     inputs: z.array(input).min(1).max(inputHistoryLimit),
   }),
