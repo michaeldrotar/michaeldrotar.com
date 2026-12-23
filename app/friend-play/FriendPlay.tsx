@@ -10,7 +10,7 @@ export function FriendPlay() {
   const [delay, setDelay] = useState(0)
   const [predict, setPredict] = useState(true)
   const connection = useFriendConnection(delay)
-  const { status, self, hostId, players, rtt, path } = connection
+  const { status, self, hostId, players, rtt, path, failure } = connection
   const active = status === 'hosting' || status === 'connected'
   const canJoin = status === 'left' || status === 'failed'
   const statusText = {
@@ -101,7 +101,7 @@ export function FriendPlay() {
           {status === 'full'
             ? 'This arena has four players. You’ll join automatically when a place opens.'
             : status === 'failed'
-              ? 'Couldn’t connect to the arena. Try joining again.'
+              ? failure ?? 'Couldn’t connect to the arena. Try joining again.'
               : 'Send this page to friends to play together. Everyone joins the same arena.'}
         </p>
         {status === 'connected' && (
@@ -120,8 +120,8 @@ export function FriendPlay() {
           {canJoin ? 'Join arena' : 'Leave arena'}
         </button>
         <p className="border-t border-neutral-200 pt-4 text-sm text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">
-          When you fall, your block returns to a clear spot. Other players can
-          bump it during your countdown.
+          When you fall, your block returns to a clear spot and stays anchored
+          until your countdown ends.
         </p>
       </section>
     </div>

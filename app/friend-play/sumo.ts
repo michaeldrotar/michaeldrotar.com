@@ -165,17 +165,21 @@ function move(body: Body, buttons: PlayerInput): Vector {
   body.burst -= travel
   body.x += body.aimX * travel
   body.y += body.aimY * travel
-  return { x: body.aimX * speed, y: body.aimY * speed }
+  return {
+    x: body.aimX * (travel / seconds),
+    y: body.aimY * (travel / seconds),
+  }
 }
 
-function inverseMass(body: Body) {
+function inverseMass(body: Fighter) {
+  if (body.spawn) return 0
   if (!isTurtled(body)) return 1
   return 1 / (body.perfect && !body.chargeTicks ? 2 * perfectBonus : 2)
 }
 
 function collide(
-  host: Body,
-  guest: Body,
+  host: Fighter,
+  guest: Fighter,
   hostBoost: Vector,
   guestBoost: Vector,
 ) {
@@ -191,6 +195,7 @@ function collide(
   const hostInverseMass = inverseMass(host)
   const guestInverseMass = inverseMass(guest)
   const combinedInverseMass = hostInverseMass + guestInverseMass
+  if (!combinedInverseMass) return
   const overlap = Math.min(overlapX, overlapY) / combinedInverseMass
   host.x -= nx * overlap * hostInverseMass
   host.y -= ny * overlap * hostInverseMass
@@ -202,8 +207,12 @@ function collide(
     (host.vy + hostBoost.y - guest.vy - guestBoost.y) * ny
   if (closingSpeed <= 0) return
 
-  // Transfer the burst into ordinary momentum on impact.
-  const impulse = (closingSpeed * 1.44) / combinedInverseMass
+  const dashImpact =
+    hostBoost.x * nx + hostBoost.y * ny > 0 ||
+    guestBoost.x * nx + guestBoost.y * ny < 0
+  // Dash impacts add energy to the rebound so the attacker bounces back too.
+  const restitution = dashImpact ? 1.5 : 0.44
+  const impulse = (closingSpeed * (1 + restitution)) / combinedInverseMass
   for (const [body, boost, inverseWeight] of [
     [host, hostBoost, -hostInverseMass],
     [guest, guestBoost, guestInverseMass],
@@ -239,16 +248,9 @@ export function advanceArena(state: ArenaState, inputs: ArenaInputs) {
       continue
     }
 
-    let boost: Vector
-    if (fighter.spawn) {
-      fighter.spawn--
-      fighter.vx *= damping
-      fighter.vy *= damping
-      drift(fighter, physicsStep)
-      boost = { x: 0, y: 0 }
-    } else {
-      boost = move(fighter, inputs[fighter.id] ?? neutral)
-    }
+    const boost = fighter.spawn
+      ? { x: 0, y: 0 }
+      : move(fighter, inputs[fighter.id] ?? neutral)
     active.push({ fighter, boost })
   }
 
@@ -261,6 +263,7 @@ export function advanceArena(state: ArenaState, inputs: ArenaInputs) {
   }
 
   for (const { fighter } of active) {
-    if (offBoard(fighter)) fighter.fall = 1
+    if (fighter.spawn) fighter.spawn--
+    else if (offBoard(fighter)) fighter.fall = 1
   }
 }

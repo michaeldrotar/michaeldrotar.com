@@ -21,6 +21,7 @@ type ConnectionView = {
   players: number
   rtt?: number
   path?: ConnectionPath
+  failure?: string
 }
 
 type Peer = {
@@ -44,6 +45,17 @@ type Session = {
 }
 
 const roomEndpoint = '/api/friend-play/room'
+const connectingPollMs = 1400
+const linkCheckMs = 2000
+const openRoomPollMs = 6000
+const fullRoomPollMs = 12_000
+const peerTimeoutMs = 12_000
+
+function isHealthy(peer: Peer | undefined, now: number) {
+  return (
+    peer?.channel?.readyState === 'open' && now - peer.lastHeard < peerTimeoutMs
+  )
+}
 
 async function fetchRelayServers(signal: AbortSignal) {
   if (signal.aborted) return []
@@ -139,12 +151,23 @@ export function useFriendConnection(delay: number) {
 
   useEffect(() => {
     if (run < 0) return
+    if (typeof RTCPeerConnection === 'undefined') {
+      setView({
+        status: 'failed',
+        players: 0,
+        failure: 'WebRTC is unavailable in this browser.',
+      })
+      return
+    }
     const abort = new AbortController()
     let token = crypto.randomUUID()
     let timer: number
     let lastStatus: Status = 'joining'
     let retries = 0
+    let retryViaRelay = false
+    let failure: string | undefined
     let relayServers: Promise<RTCIceServer[]> | undefined
+    let relayExpires = 0
     const peers = new Map<string, Peer>()
     const state: Session = { peers, inputs: new Map(), send }
     session.current = state
@@ -193,6 +216,7 @@ export function useFriendConnection(delay: number) {
           : 0,
         rtt: timings.length ? Math.max(...timings) : undefined,
         path,
+        failure: status === 'failed' ? failure : undefined,
       })
     }
 
@@ -236,6 +260,17 @@ export function useFriendConnection(delay: number) {
       return request({ action: 'signal', to, hostId, sdp })
     }
 
+    function getRelayServers() {
+      if (!relayServers || Date.now() >= relayExpires) {
+        relayExpires = Date.now() + 50 * 60_000
+        relayServers = fetchRelayServers(abort.signal).then((servers) => {
+          if (!servers.length) relayExpires = Date.now() + 5000
+          return servers
+        })
+      }
+      return relayServers
+    }
+
     function attach(
       peer: Peer,
       id: string,
@@ -246,7 +281,10 @@ export function useFriendConnection(delay: number) {
       channel.onopen = () => {
         if (peer.abort.signal.aborted) return
         peer.lastHeard = Date.now()
-        if (!hosting) retries = 0
+        if (!hosting) {
+          retries = 0
+          retryViaRelay = false
+        }
         update('connected')
       }
       channel.onclose = () => {
@@ -296,7 +334,7 @@ export function useFriendConnection(delay: number) {
 
     async function connect(room: Room, id: string, offer?: string) {
       const hosting = room.self.id === room.hostId
-      const servers = await (relayServers ??= fetchRelayServers(abort.signal))
+      const servers = await getRelayServers()
       if (
         abort.signal.aborted ||
         peers.has(id) ||
@@ -307,6 +345,8 @@ export function useFriendConnection(delay: number) {
 
       const rtc = new RTCPeerConnection({
         iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, ...servers],
+        iceTransportPolicy:
+          !hosting && retryViaRelay && servers.length ? 'relay' : 'all',
       })
       const peer: Peer = {
         rtc,
@@ -358,11 +398,38 @@ export function useFriendConnection(delay: number) {
       }
     }
 
+    function measureLinks() {
+      for (const peer of Array.from(peers.values())) {
+        if (peer.channel?.readyState !== 'open') continue
+        send(peer, { type: 'ping', time: performance.now() })
+        if (!peer.path) {
+          void peer.rtc
+            .getStats()
+            .then((stats) => {
+              peer.path = selectedPath(stats)
+            })
+            .catch(() => undefined)
+        }
+      }
+      if (state.room) update()
+    }
+
     async function poll() {
-      let next = 900
+      let next = connectingPollMs
       try {
+        const current = state.room
+        const now = Date.now()
+        if (
+          current &&
+          current.self.id !== current.hostId &&
+          isHealthy(peers.get(current.hostId), now)
+        ) {
+          // The host maintains this guest's room lease while its channel is live.
+          next = linkCheckMs
+          return
+        }
         const ready = Array.from(peers)
-          .filter(([, { channel }]) => channel?.readyState === 'open')
+          .filter(([, peer]) => isHealthy(peer, now))
           .map(([id]) => id)
         const room = await request(
           state.room ? { action: 'poll', ready } : { action: 'join' },
@@ -371,7 +438,7 @@ export function useFriendConnection(delay: number) {
         if ('status' in room) {
           clearRoom()
           update(room.status === 'full' ? 'full' : 'retrying')
-          next = room.status === 'full' ? 4000 : 900
+          next = room.status === 'full' ? openRoomPollMs : connectingPollMs
           return
         }
 
@@ -402,24 +469,8 @@ export function useFriendConnection(delay: number) {
           }
         }
 
-        const now = Date.now()
-        for (const peer of Array.from(peers.values())) {
-          if (peer.channel?.readyState === 'open') {
-            send(peer, { type: 'ping', time: performance.now() })
-            if (!peer.path) {
-              void peer.rtc
-                .getStats()
-                .then((stats) => {
-                  peer.path = selectedPath(stats)
-                })
-                .catch(() => undefined)
-            }
-          }
-        }
-
         const host = peers.get(room.hostId)
-        const healthy =
-          host?.channel?.readyState === 'open' && now - host.lastHeard < 12_000
+        const healthy = isHealthy(host, now)
         if (
           !hosting &&
           !healthy &&
@@ -427,25 +478,30 @@ export function useFriendConnection(delay: number) {
             host?.rtc.connectionState === 'failed' ||
             now - (host?.started ?? selfJoinedAt) > 32_000)
         ) {
+          retryViaRelay = Boolean(host && !host.lastHeard)
+          failure = !host
+            ? 'The host did not respond to this browser.'
+            : host.rtc.localDescription?.sdp?.includes(' typ relay')
+              ? 'This browser reached a WebRTC relay, but the match connection failed.'
+              : 'This browser could not establish a WebRTC relay connection.'
           await sendLeave()
           clearRoom()
           token = crypto.randomUUID()
           selfJoinedAt = Date.now()
           update(++retries <= 1 ? 'retrying' : 'failed')
-          next = 1000
           return
         }
 
         const connected = hosting ? ready.length > 0 : healthy
         update(connected ? 'connected' : hosting ? 'hosting' : 'connecting')
-        next = hosting
-          ? room.members.length === roomCapacity &&
-            ready.length === roomCapacity - 1
-            ? 2800
-            : 1500
-          : connected
-            ? 2800
-            : 850
+        if (hosting && ready.length === room.members.length - 1) {
+          next =
+            room.members.length === roomCapacity
+              ? fullRoomPollMs
+              : openRoomPollMs
+        } else if (connected && !hosting) {
+          next = linkCheckMs
+        }
       } catch {
         update('retrying')
         next = 2500
@@ -458,6 +514,7 @@ export function useFriendConnection(delay: number) {
 
     function stop() {
       window.clearTimeout(timer)
+      window.clearInterval(linkTimer)
       abort.abort()
       clearRoom()
       void sendLeave()
@@ -468,6 +525,7 @@ export function useFriendConnection(delay: number) {
     }
 
     let selfJoinedAt = Date.now()
+    const linkTimer = window.setInterval(measureLinks, linkCheckMs)
     window.addEventListener('pagehide', stop)
     window.addEventListener('pageshow', restore)
     void poll()

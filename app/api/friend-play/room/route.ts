@@ -81,13 +81,22 @@ function changeRoom(
   }
   if (!self) return { status: 'expired' }
   self.seen = now
+  const hostId = state.members[0].id
   if (request.action === 'poll') {
+    const ready = new Set(request.ready)
+    // The host keeps leases alive for peers it hears from over WebRTC.
+    if (self.id === hostId) {
+      for (const member of state.members) {
+        if (ready.has(member.id)) member.seen = now
+      }
+    }
     state.signals = state.signals.filter(
-      ({ from, to }) => to !== self.id || !request.ready.includes(from),
+      ({ from, to }) =>
+        !(to === self.id && ready.has(from)) &&
+        !(self.id === hostId && from === hostId && ready.has(to)),
     )
   }
 
-  const hostId = state.members[0].id
   if (
     request.action === 'signal' &&
     request.hostId === hostId &&
