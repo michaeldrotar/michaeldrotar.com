@@ -6,12 +6,12 @@ import {
   dashChargeSeconds,
   fieldHeight,
   fallTicks,
-  fullChargeTicks,
   input,
   isPerfectCharge,
   isTurtled,
   neutral,
   physicsStep,
+  releaseEffectTicks,
 } from './sumo'
 import type { PlayerInput } from './sumo'
 import type { useFriendConnection } from './useFriendConnection'
@@ -124,15 +124,15 @@ export function Arena({
           const { id, seat, x, y, chargeTicks, releaseTicks, perfect, burst } =
             fighter
           const depth = fighter.fall / fallTicks
-          const charging = !fighter.fall && chargeTicks > 0
-          const perfectWindow = charging && isPerfectCharge(chargeTicks)
-          const perfectRelease = !fighter.fall && releaseTicks > 0 && perfect
-          const glow =
-            perfectWindow || perfectRelease
-              ? 'brightness-150 drop-shadow-[0_0_0.55rem_#facc15]'
-              : !fighter.fall && (isTurtled(fighter) || releaseTicks || burst)
-                ? 'brightness-125 drop-shadow-[0_0_0.35rem_#e0f2fe]'
-                : ''
+          const perfectWindow =
+            !fighter.fall && chargeTicks > 0 && isPerfectCharge(chargeTicks)
+          const flash =
+            !fighter.fall && perfect ? releaseTicks / releaseEffectTicks : 0
+          const glow = perfectWindow
+            ? 'brightness-150 drop-shadow-[0_0_0.55rem_#facc15]'
+            : !fighter.fall && (isTurtled(fighter) || releaseTicks || burst)
+              ? 'brightness-125 drop-shadow-[0_0_0.35rem_#e0f2fe]'
+              : ''
           return (
             <div
               aria-hidden="true"
@@ -149,26 +149,14 @@ export function Arena({
                 style={{
                   transform: `scale(${1 - depth * 0.88})`,
                   opacity: 1 - depth,
+                  filter: flash
+                    ? `brightness(${1.4 + flash * 0.8}) drop-shadow(0 0 ${0.35 + flash * 0.9}rem #facc15) drop-shadow(0 0 ${flash * 0.5}rem #fef08a)`
+                    : undefined,
                 }}
               />
               {fighter.spawn > 0 && !fighter.fall && (
                 <span className="pointer-events-none absolute inset-0 grid place-items-center text-base font-black leading-none text-white [text-shadow:0_1px_4px_#000] sm:text-2xl">
                   {Math.ceil(fighter.spawn * physicsStep)}
-                </span>
-              )}
-              {charging && (
-                <div className="absolute inset-x-0 -top-2.5 h-1.5 overflow-hidden rounded-full bg-black/70 ring-1 ring-white/50">
-                  <div
-                    className={`h-full ${perfectWindow ? 'bg-yellow-300' : 'bg-sky-100'}`}
-                    style={{
-                      width: `${Math.min(1, chargeTicks / fullChargeTicks) * 100}%`,
-                    }}
-                  />
-                </div>
-              )}
-              {perfectRelease && (
-                <span className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 whitespace-nowrap rounded bg-neutral-950/85 px-1.5 text-sm font-bold text-yellow-200">
-                  Perfect!
                 </span>
               )}
             </div>
