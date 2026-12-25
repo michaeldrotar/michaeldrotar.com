@@ -16,6 +16,9 @@ out
 build
 dist
 
+# riftwright build
+/public/riftwright
+
 # misc
 .DS_Store
 private
