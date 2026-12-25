@@ -25,11 +25,12 @@ const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 class Audio {
   ctx: AudioContext | null = null; private sfxBus!: GainNode; private musBus!: GainNode; private master!: GainNode; private noiseBuf!: AudioBuffer; private last: Record<string, number> = {}; private voices = 0; private echo!: GainNode;
   vol = { master: 0.8, sfx: 0.8, music: 0.5 }; mood: Mood = 'none'; intensity = 0; private step = 0; private next = 0; private chord = 0; private cur: Mood = 'none'; private root = 0;
-  /** Browsers only allow sound after a gesture. */
+  /** Browsers only allow sound after a gesture. From then on it plays only while the game is the focused window and tab. */
   unlock() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; } const c = (this.ctx = new AudioContext()); this.master = c.createGain(); const lim = c.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 8; lim.attack.value = 0.003; lim.release.value = 0.16; this.master.connect(lim).connect(c.destination); this.sfxBus = c.createGain(); this.musBus = c.createGain(); this.sfxBus.connect(this.master); this.musBus.connect(this.master);
+    if (this.ctx) { if (this.ctx.state !== 'running') void this.ctx.resume(); return; } const c = (this.ctx = new AudioContext()); this.master = c.createGain(); const lim = c.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 8; lim.attack.value = 0.003; lim.release.value = 0.16; this.master.connect(lim).connect(c.destination); this.sfxBus = c.createGain(); this.musBus = c.createGain(); this.sfxBus.connect(this.master); this.musBus.connect(this.master);
     this.echo = c.createGain(); this.echo.gain.value = 0.3; const d = c.createDelay(1); d.delayTime.value = 0.34; const fb = c.createGain(); fb.gain.value = 0.36; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1700; this.echo.connect(d); d.connect(lp).connect(fb).connect(d); lp.connect(this.musBus);
     const n = c.sampleRate * 2; this.noiseBuf = c.createBuffer(1, n, c.sampleRate); const a = this.noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) a[i] = Math.random() * 2 - 1; this.apply(); setInterval(() => this.tick(), 60);
+    const heard = (on: boolean) => void (on ? c.resume() : c.suspend()); addEventListener('blur', () => heard(false)); addEventListener('focus', () => heard(true)); document.addEventListener('visibilitychange', () => heard(!document.hidden && document.hasFocus()));
   }
   apply() { if (!this.ctx) return; const t = this.ctx.currentTime; this.master.gain.setTargetAtTime(this.vol.master, t, 0.05); this.sfxBus.gain.setTargetAtTime(this.vol.sfx, t, 0.05); this.musBus.gain.setTargetAtTime(this.vol.music * 0.62, t, 0.05); }
   play(id: string, v = 1, pan = 0) {
