@@ -5,7 +5,8 @@
   "license": "MIT",
   "author": "Michael Drotar <michaeldrotar@gmail.com>",
   "scripts": {
-    "build": "next build",
+    "build": "npm run build:riftwright && next build",
+    "build:riftwright": "npm --prefix riftwright ci --include=dev && npm --prefix riftwright run build",
     "check-updates": "npm-check-updates -i --format group --deep",
     "dev": "next dev",
     "lint": "next lint --dir . --fix",

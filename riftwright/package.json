@@ -1,0 +1,31 @@
+{
+  "name": "riftwright",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5290 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "start": "vite preview --port 5290 --strictPort",
+    "test": "vitest run",
+    "icons": "tsx scripts/icons.ts",
+    "balance": "sh scripts/balance.sh",
+    "campaign": "tsx scripts/campaign.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/big-shoulders-stencil": "^5.3.1",
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "preact": "^11.3.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@iconify-json/game-icons": "^1.2.4",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

@@ -171,6 +171,7 @@ const config: Config = {
   testPathIgnorePatterns: [
     // "\\\\node_modules\\\\"
     'vue',
+    '<rootDir>/riftwright/',
   ],
 
   // The regexp pattern or array of patterns that Jest uses to detect test files

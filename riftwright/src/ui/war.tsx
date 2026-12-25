@@ -1,0 +1,44 @@
+import { BOSSES } from '../data/enemies';
+import { MATS } from '../data/materials';
+import { CHASSIS } from '../data/parts';
+import type { Mat } from '../data/types';
+import { MUTATOR, REGION, REGIONS } from '../data/world';
+import { computeBuild } from '../game/build';
+import type { Operation, Save } from '../game/model';
+import { PATROL, danger, enemyLevel, makeOperation, threatName, rewardMult, threatMutators } from '../game/operation';
+import { activeMech, dailySpec, grantJunker, patchJunker } from '../game/progress';
+import { audio } from '../audio/audio';
+import { G, act, click, go, modal, refresh, tip } from './state';
+import { Btn, Contours, Icon, MatIcon, Plate, thumb } from './kit';
+
+const W = { region: '', threat: 1, kind: 'normal' as Operation['kind'] };
+const VERDICT = (r: number) => (r > 1.5 ? ['Comfortable', '#6fc3a0'] : r > 0.95 ? ['Even fight', '#e9e0c9'] : r > 0.65 ? ['Dangerous', '#e6a545'] : ['Near certain loss', '#e0533a']);
+
+export const MutList = ({ ids }: { ids: string[] }) => <ul class="muts">{ids.map((id) => { const m = MUTATOR[id]; return <li key={id} {...tip(() => <><h4>{m.name}</h4><p>{m.desc}</p><p class="up">+{Math.round(m.reward * 100)}% rewards</p></>)}><Icon n={m.icon} />{m.name}</li>; })}</ul>;
+export function launch(s: Save, region: string, threat: number, kind: Operation['kind'], seed: number) {
+  audio.play('launch'); G.hangar.launching = 1; G.hangar.shot = 'launch'; G.station = 'bay'; modal(null);
+  document.getElementById('ui')!.classList.add('leaving');
+  setTimeout(() => { document.getElementById('ui')!.classList.remove('leaving'); G.hangar.launching = 0; if (s.tutorial < 3) s.tutorial = 3; act(() => { s.op = makeOperation(s, region, threat, kind, seed); }); go('op'); }, G.settings.reduced ? 200 : 1300);
+}
+
+export function War() {
+  const s = G.save!; if (!W.region || !s.regions[W.region]?.open) { W.region = [...REGIONS].reverse().find((r) => s.regions[r.id].open)!.id; W.threat = s.regions[W.region].threat; }
+  const daily = dailySpec(s); const m = activeMech(s); const b = m && computeBuild(m, s);
+  const reg = REGION[W.kind === 'daily' ? daily.region : W.region]; const st = s.regions[reg.id]; const threat = W.kind === 'daily' ? daily.threat : W.kind === 'gauntlet' ? 1 : Math.min(W.threat, st.threat);
+  const muts = W.kind === 'gauntlet' ? [] : threatMutators(reg.id, threat, W.kind === 'daily' ? daily.seed : 0); const op = { region: reg.id, threat, mutators: muts, kind: W.kind }; const lv = enemyLevel(op, 0); const need = danger(lv); const [verdict, vc] = VERDICT((b?.rating ?? 0) / need);
+  const why = !m || !b ? 'Build a mech first.' : m.hull <= 0 ? `${m.name} is wrecked. Repair the frame at the bench or pick another mech.` : b.draw > b.powerCap ? 'Not enough power. Take a part off or add a reactor.' : !b.weapons.length && !b.abilities.length ? 'This mech has no way to fight.' : W.kind === 'daily' && s.daily.done ? 'Closed for today. A new anomaly opens at midnight.' : '';
+  const set = (p: Partial<typeof W>) => { Object.assign(W, p); click(); refresh(); };
+  const mechs = s.mechs; const canJunk = !mechs.some((x) => x.hull > 0.4 && computeBuild(x, s).weapons.length);
+  const deploy = () => { if (why || !m) return; const hurt = Object.values(m.parts).some((p) => p && p.dura <= 0) || m.hull < 0.5; const seed = W.kind === 'daily' ? daily.seed : Math.floor(Math.random() * 2 ** 31); const run = () => launch(s, reg.id, threat, W.kind, seed); if (hurt) modal(() => <div class="ask"><h2>Deploy damaged?</h2><p>{m.name} is at {Math.round(m.hull * 100)}% hull{Object.values(m.parts).some((p) => p && p.dura <= 0) ? ' with wrecked parts that will not work' : ''}. Damage carries over from mission to mission.</p><div class="row"><Btn kind="bad" onClick={run}>Deploy anyway</Btn><Btn onClick={() => { modal(null); G.station = 'bench'; refresh(); }}>To the bench</Btn></div></div>); else run(); };
+  return <div class="war"><Plate class="map" title="War table"><div class="terrain" style={{ background: REGIONS.map((r) => `radial-gradient(circle at ${r.map[0]}% ${r.map[1]}%, color-mix(in srgb, ${r.pal.ground2} ${s.regions[r.id].open ? 85 : 22}%, transparent), transparent ${s.regions[r.id].open ? 26 : 20}%)`).join(",") + ",#3a3022" }}><Contours seed={77} /><svg viewBox="0 0 100 80" preserveAspectRatio="none">{REGIONS.slice(1).map((r, i) => { const a = REGIONS[i].map, c = r.map; return <line key={r.id} x1={a[0]} y1={a[1] * 0.8} x2={c[0]} y2={c[1] * 0.8} class={s.regions[r.id].open ? 'on' : ''} vector-effect="non-scaling-stroke" />; })}</svg>
+      {REGIONS.map((r) => { const q = s.regions[r.id]; const surge = s.surge.region === r.id; return <button type="button" key={r.id} class={`site ${reg.id === r.id && W.kind === 'normal' ? 'on' : ''} ${q.open ? '' : 'shut'}`} style={{ left: r.map[0] + '%', top: r.map[1] + '%', '--c': r.pal.accent, '--g': r.pal.ground2 }} {...tip(() => <div class="wide"><h4>{q.open ? r.name : 'Unreached'}</h4><p>{q.open ? r.blurb : `Kill ${BOSSES[REGIONS[REGIONS.indexOf(r) - 1].boss].name} to open the road.`}</p></div>)} onClick={() => { if (!q.open) return click('error'); set({ region: r.id, threat: q.threat, kind: 'normal' }); }}><i><Icon n={q.open ? BOSSES[r.boss] && q.clears ? 'daemon-skull' : 'portal' : 'padlock'} s={1.5} /></i><b>{q.open ? r.name : '???'}</b>{q.open && <small>{q.clears ? `Threat ${q.best} cleared` : 'Not cleared'}</small>}{surge && q.open && <em {...tip(() => <p>Seams of {MATS[s.surge.mat].name} are exposed here until your next operation.</p>)}><MatIcon m={s.surge.mat} />Surge</em>}</button>; })}</div>
+    <div class="special"><button type="button" class={W.kind === 'daily' ? 'on' : ''} onClick={() => set({ kind: 'daily' })}><Icon n="calendar" s={2} /><div><b>Daily anomaly</b><small>{s.daily.done ? 'Closed. Come back tomorrow.' : `${REGION[daily.region].name}. Half again the rewards, and a skill point.`}</small></div></button><button type="button" class={W.kind === 'gauntlet' ? 'on' : ''} onClick={() => set({ kind: 'gauntlet' })}><Icon n="infinity" s={2} /><div><b>Gauntlet</b><small>{s.gauntlet ? `Best: wave ${s.gauntlet}.` : 'Endless waves.'} Leave whenever you like.</small></div></button></div></Plate>
+    <Plate class="briefing" style={{ '--c': reg.pal.accent }}><h2>{W.kind === 'gauntlet' ? `Gauntlet, ${reg.name}` : W.kind === 'daily' ? `Daily anomaly, ${reg.name}` : reg.name}</h2><p>{reg.blurb} {reg.hazardText}</p>
+      {W.kind === 'normal' && <div class="threat"><Btn class="step" disabled={threat <= 0} onClick={() => set({ threat: threat - 1 })}>−</Btn><div><b>{threatName(threat)}</b><small>{threat === PATROL ? 'Easier, pays less, unlocks nothing' : st.threat > threat ? `Up to ${st.threat}` : `Beat the boss to unlock ${st.threat + 1}`}</small></div><Btn class="step" disabled={threat >= st.threat} onClick={() => set({ threat: threat + 1 })}>+</Btn></div>}
+      <dl class="intel"><div><dt>Ore</dt><dd>{(Object.keys(reg.ores) as Mat[]).map((o) => <span key={o} {...tip(() => <><h4>{MATS[o].name}</h4><p>{MATS[o].source}</p></>)}><MatIcon m={o} />{MATS[o].name}</span>)}</dd></div>{W.kind !== 'gauntlet' && <div><dt>Apex</dt><dd>{st.clears || W.kind === 'daily' ? <span><img src={thumb('alien:' + reg.boss)} alt="" />{BOSSES[reg.boss].name}, {BOSSES[reg.boss].title}</span> : 'Unidentified'}</dd></div>}<div><dt>Rewards</dt><dd>×{rewardMult(op).toFixed(2)}</dd></div>{muts.length > 0 && <div><dt>Conditions</dt><dd><MutList ids={muts} /></dd></div>}</dl>
+      <div class="send"><nav aria-label="Mech">{mechs.map((x) => <button type="button" key={x.uid} class={`${x === m ? 'on' : ''} ${x.hull <= 0 ? 'dead' : ''}`} aria-label={x.name} {...tip(() => <><h4>{x.name}</h4><p>{CHASSIS[x.chassis].name}, hull {Math.round(x.hull * 100)}%, rating {computeBuild(x, s).rating}</p></>)} onClick={() => act(() => { s.active = x.uid; }, 'click')}>{thumb('chassis:' + x.chassis) ? <img src={thumb('chassis:' + x.chassis)} alt="" /> : <Icon n="battle-mech" />}</button>)}</nav>
+        {b && m && <div class="odds"><div><small>{m.name}</small><b>{b.rating}</b></div><span>against</span><div><small>Danger</small><b>{need}</b></div><strong style={{ color: vc }}>{verdict}</strong></div>}
+        {b && b.rating / need < 0.95 && W.kind === 'normal' && threat > PATROL && <p class="dim">Lower the threat for an easier run. A patrol still pays in ore.</p>}
+        {canJunk && <div class="junk"><p>Nothing you own is fit to fight. Brack will weld one together out of the yard, free.</p><Btn icon="recycle" onClick={() => act(() => { const j = s.mechs.find((x) => x.chassis === 'junker'); if (j) patchJunker(s, j); else grantJunker(s); s.active = s.mechs.find((x) => x.chassis === 'junker')!.uid; }, 'weld')}>Take the Junker</Btn></div>}
+        <Btn kind="go" big icon="portal" disabled={!!why} why={why || undefined} onClick={deploy}>Deploy</Btn>{why && <p class="bad">{why}</p>}</div></Plate></div>;
+}
