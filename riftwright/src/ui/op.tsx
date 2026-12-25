@@ -14,7 +14,7 @@ import { danger, enemyLevel, reachable, rewardMult, threatName } from '../game/o
 import { TOW_LEVEL, buy, finishOperation, makeStock, xpNeed } from '../game/progress';
 import { RNG, clock, fmt, roman } from '../core/util';
 import { audio } from '../audio/audio';
-import { G, act, click, go, modal, refresh, tip } from './state';
+import { G, act, click, go, modal, refresh, tip, useG } from './state';
 import { Bar, Btn, Contours, CostList, Icon, MatIcon, PartInfo, Pic, Plate, QCOL, Scrip, Tag, thumb } from './kit';
 import { DoctrineRow, duraColor } from './bay';
 import { MutList } from './war';
@@ -28,7 +28,7 @@ let lines: { text: string; list: Line[] } | null = null;
 
 /** Boon draft: shared by the map and by battles, which pause for it. */
 export function Draft({ onPick }: { onPick?: (id: string) => void }) {
-  const s = G.save!, op = s.op!; const ids = draft(s, op); const b = computeBuild(opMech(s), s, op.boons); const take = (id: string) => { if (!op.offer.includes(id)) return; act(() => takeBoon(s, op, id), 'card'); onPick?.(id); }; const again = () => { if (op.rerolls > 0) act(() => reroll(s, op), 'step'); else click('error'); };
+  useG(); const s = G.save!, op = s.op!; const ids = draft(s, op); const b = computeBuild(opMech(s), s, op.boons); const take = (id: string) => { if (!op.offer.includes(id)) return; act(() => takeBoon(s, op, id), 'card'); onPick?.(id); }; const again = () => { if (op.rerolls > 0) act(() => reroll(s, op), 'step'); else click('error'); };
   useEffect(() => { const k = (e: KeyboardEvent) => { const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (i >= 0 && ids[i]) { e.preventDefault(); e.stopImmediatePropagation(); take(ids[i]); } }; addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true); }); if (!ids.length) { op.pending = 0; setTimeout(() => onPick?.('')); return null; }
   return <div class="draft"><h1>Field upgrade</h1><p>Lasts until this operation ends.{op.pending > 1 && ` ${op.pending} to choose.`}</p><div class="cards3">{ids.map((id, i) => { const x = BOON[id]; const have = op.boons[id] ?? 0; const fit = x.tags.filter((t) => b.tags[t] > 0).length; return <button type="button" key={id + i} class={`bcard r${x.rarity}`} style={{ '--i': i }} onMouseEnter={() => click('hover')} onClick={() => take(id)}><kbd>{i + 1}</kbd><Icon n={x.icon} s={4.2} /><h3>{x.name}</h3><small>{BOON_RARITY[x.rarity]}{have > 0 && `, owned ×${have}`}</small><p>{x.text}</p><footer>{x.tags.map((t) => <Tag key={t} t={t} />)}{fit > 0 && <em>Fits your build</em>}</footer></button>; })}</div><Btn icon="dice-six-faces-five" disabled={op.rerolls <= 0} why={op.rerolls <= 0 ? 'No rerolls left' : undefined} onClick={again}>Reroll ({op.rerolls})</Btn></div>;
 }

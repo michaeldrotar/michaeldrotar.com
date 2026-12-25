@@ -23,6 +23,7 @@
     "@iconify-json/game-icons": "^1.2.4",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
+    "happy-dom": "^21.0.4",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
