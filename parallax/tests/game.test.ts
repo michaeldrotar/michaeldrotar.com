@@ -301,3 +301,23 @@ describe('saves', () => {
     expect(Object.values(box)).toContain('{"v":1,"ener')
   })
 })
+
+it('rewards playing with energy for as long as the phase lasts', () => {
+  const g = jump(4, 0.5)
+  const [rate, active] = [g.rate(), g.stat('energy')]
+  const told: string[] = []
+  g.on((e) => e.type === 'feat' && told.push(e.text))
+  for (let i = 0; i < 100; i++) g.bump('feat.sparks')
+  g.best('feat.sparkRow', 30)
+  expect(told).toEqual(['Catch 100 sparks', 'Catch 25 sparks in a row'])
+  expect(g.stat('energy') / active).toBeCloseTo(1.2)
+  expect(g.rate() / rate).toBeCloseTo(1.2, 1)
+  // The next phase starts level, whether or not anyone played this one.
+  const idle = jump(4, 0.5)
+  for (const x of [g, idle]) {
+    x.s.firsts = []
+    x.enter(5)
+  }
+  expect(g.stat('energy')).toBeCloseTo(idle.stat('energy'))
+  expect(g.feats().every((f) => f.phase === 5 && f.have === 0)).toBe(true)
+})

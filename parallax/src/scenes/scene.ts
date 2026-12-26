@@ -35,6 +35,8 @@ export interface SceneCtx {
   level: number
   /** Seconds since the player last did anything here. */
   idle: number
+  /** The sky or a dialog covers the scene. It goes on, but the player cannot steer. */
+  away: boolean
   /** The player asked for less motion. */
   calm: boolean
   /** Most recent input was a finger. */

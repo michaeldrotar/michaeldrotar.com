@@ -3,8 +3,12 @@
 .loop-start { fill: var(--dim); }
 .loop-slot { cursor: pointer; outline: none; }
 .loop-slot > circle:first-child { fill: #0c1024; stroke: var(--faint); stroke-width: 1.5; }
-.loop-slot.on > circle:first-child, .loop-slot:focus-visible > circle:first-child { stroke-width: 3.5; fill: #1a2145; }
-.loop-worth { fill: var(--faint); pointer-events: none; }
+.loop-slot.on > circle:first-child { stroke-width: 3.5; fill: #1a2145; }
+.loop-slot:focus-visible { outline: none; }
+.loop-slot:focus-visible > circle:first-child { stroke: #fff !important; stroke-width: 3.5; fill: #1a2145; }
+.loop-worth { fill: var(--dim); font: 500 13px var(--sans); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.loop-slot.now > circle:first-child { filter: drop-shadow(0 0 7px #fff); stroke-width: 3; }
+.loop-slot.now .loop-worth { fill: #fff !important; }
 .loop-plus, .loop-total, .loop-small { text-anchor: middle; fill: var(--dim); font: 400 18px var(--sans); }
 .loop-plus { dominant-baseline: central; }
 .loop-total { fill: var(--ink); font: 300 28px var(--sans); }

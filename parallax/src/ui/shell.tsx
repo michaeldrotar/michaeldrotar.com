@@ -3,16 +3,22 @@ import { num, time } from '../core/format'
 import { PANELS } from '../phases'
 import { rgbCss } from '../gfx/gfx'
 import { PHASES } from '../scenes/scene'
-import { app, redraw, show, useLive, wide, zoom } from './app'
+import { app, redraw, show, toggleSky, useLive, wide, zoom } from './app'
+import { Build } from './build'
 import { Comet } from './comet'
 import { DevBar } from './dev'
 import { visit } from './director'
 import { Dream } from './dream'
+import { Feats } from './feats'
+import { Guide } from './guide'
 import { Journal } from './journal'
 import { Settings } from './settings'
 import { SkyView } from './skyview'
 import { Button } from './kit'
 import * as I from './icons'
+
+/** Phases that explain themselves once, when the player arrives. */
+const EXPLAINED = 3
 
 /** Keep the scene clear of whatever is docked over it. */
 function useFree(panel: boolean) {
@@ -52,9 +58,34 @@ export function Shell() {
   const mat = x?.e.material
   const gate = g.gate()
   const now = g.now()
+  const seen = `guide${s.phase}`
+  useEffect(() => {
+    if (s.phase < EXPLAINED || s.count[seen]) return
+    // After the arrival has been watched, and only over the scene itself.
+    let calm = 0
+    const t = setInterval(() => {
+      if (app.line || app.view || app.sky || app.away || app.hush || app.toast || performance.now() < app.quiet || app.place !== s.phase) return void (calm = 0)
+      if (++calm < 4) return
+      clearInterval(t)
+      if (!s.count[seen]) show('guide')
+    }, 1000)
+    return () => clearInterval(t)
+  }, [s.phase, g])
+  app.host.covered = (!!app.view && app.view !== 'panel') || (app.away?.real ?? 0) > 300
+  // While playing, the feat that is closest.
+  const feat = g.playRate > 1.5 ? g.feats().filter((f) => f.have < f.goal).sort((a, b) => b.have / b.goal - a.have / a.goal)[0] : null
+  const forks = g.forks().length
+  const unseen = forks - (s.count.forks ?? 0)
   if (app.hush) return <Line />
+  const sky = () => (
+    <button class={`big ${affordable > 0 ? 'ready' : ''}`} onClick={toggleSky}>
+      <I.Star /> {s.phase === 1 && g.starCount === 0 ? 'Look up' : 'Sky'}
+      {affordable > 0 && <em>{affordable}</em>}
+      <kbd>E</kbd>
+    </button>
+  )
   return (
-    <div class={`shell ${app.sky ? 'in-sky' : performance.now() < app.quiet ? 'quiet' : ''}`} style={{ '--tint': rgbCss(info.tint) }}>
+    <div class={`shell ${app.keyed ? 'keyed' : ''} ${app.sky ? 'in-sky' : performance.now() < app.quiet ? 'quiet' : ''}`} style={{ '--tint': rgbCss(info.tint) }}>
       {awake && (
         <div class="hud" data-tour="energy">
           <div class="energy">{num(s.energy, sci)}</div>
@@ -63,6 +94,7 @@ export function Shell() {
             {g.playRate > 1.5 && <span class="flow" title="Extra progress from playing">×{Math.round(1 + g.playRate)} by hand</span>}
           </div>
           {mat && <div class="sub mat">{num(mat.amount(x!.l), sci)} {mat.name.toLowerCase()}</div>}
+          {feat && <div class="sub feat-now"><I.Star /> {feat.text} · {num(feat.have, sci)}</div>}
           {gate && gate.ready && s.phase > 1 && (
             <div class="gateline" title={gate.name}>
               <i style={{ width: `${Math.min(100, (100 * Math.log10(1 + s.energy)) / Math.log10(1 + gate.cost))}%` }} />
@@ -79,25 +111,27 @@ export function Shell() {
       {awake && (
         <nav class="corner">
           {s.comet.n > 0 && (
-            <button class="icon comet" onClick={() => show('comet')} aria-label={`Comets waiting, ${s.comet.n}`}>
+            <button class="icon comet" onClick={() => show('comet')} aria-label={`Comets waiting, ${s.comet.n}`} title="Comets (C)">
               <I.Comet />
               {s.comet.n > 1 && <em>{s.comet.n}</em>}
             </button>
           )}
-          {s.cycle > 1 && <button class="icon" onClick={() => show('dream')} aria-label="Dream"><I.Moon /></button>}
-          <button class="icon" onClick={() => show('journal')} aria-label="Journal"><I.Book /></button>
-          <button class="icon" onClick={() => show('settings')} aria-label="Settings"><I.Gear /></button>
-        </nav>
-      )}
-      {!app.sky && !open && (
-        <nav class="dock">
-          {(g.conOpen('Lyr') || s.phase > 1) && (
-            <button class="big" onClick={() => { app.sky = true; app.view = null; redraw() }}>
-              <I.Star /> {s.phase === 1 && g.starCount === 0 ? 'Look up' : 'Sky'}
-              {affordable > 0 && <em>{affordable}</em>}
+          {s.cycle > 1 && <button class="icon" onClick={() => show('dream')} aria-label="Dream" title="Dream (M)"><I.Moon /></button>}
+          {forks > 0 && (
+            <button class="icon" onClick={() => show('build')} aria-label={unseen > 0 ? 'Double stars, new choice' : 'Double stars'} title="Double stars (B)">
+              <I.Fork />
+              {unseen > 0 && <em>{unseen}</em>}
             </button>
           )}
-          {Panel && <button class="big" onClick={() => show('panel')}><I.Ring /> {info.panelName}</button>}
+          <button class="icon" onClick={() => show('guide')} aria-label="Guide" title="Guide (H)"><I.Help /></button>
+          <button class="icon" onClick={() => show('journal')} aria-label="Journal" title="Journal (J)"><I.Book /></button>
+          <button class="icon" onClick={() => show('settings')} aria-label="Settings" title="Settings (O)"><I.Gear /></button>
+        </nav>
+      )}
+      {!app.sky && (
+        <nav class="dock">
+          {(g.conOpen('Lyr') || s.phase > 1) && sky()}
+          {Panel && <button class={`big ${open ? 'on' : ''}`} aria-expanded={open} onClick={() => show('panel')}><I.Ring /> {info.panelName} <kbd>R</kbd></button>}
         </nav>
       )}
       {app.place !== s.phase && !app.sky && <button class="big return" onClick={() => visit(s.phase)}><I.Back /> Back to {info.name}</button>}
@@ -106,17 +140,19 @@ export function Shell() {
           <header>
             <h2>{info.name}</h2>
             <span class="row">
-              <Button kind="quiet" onClick={() => { app.sky = true; app.view = null; redraw() }}>Sky{affordable > 0 ? ` · ${affordable}` : ''}</Button>
+              {sky()}
               <Button kind="quiet" label="Close" onClick={() => show(null)}><I.Close /></Button>
             </span>
           </header>
-          <div class="body"><Panel /></div>
+          <div class="body"><Panel /><Feats /></div>
         </aside>
       )}
       {app.sky && <SkyView />}
       {app.view === 'journal' && <Journal />}
       {app.view === 'settings' && <Settings />}
       {app.view === 'dream' && <Dream />}
+      {app.view === 'guide' && <Guide />}
+      {app.view === 'build' && <Build />}
       {app.view === 'comet' && <Comet />}
       {app.away && app.away.real > 300 && <Welcome />}
       <Line />

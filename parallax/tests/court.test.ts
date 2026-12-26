@@ -33,6 +33,8 @@ function watch(g: Game, minutes = 20) {
     }
     sim.events.length = 0
   }
+  // A volley that nobody has ended counts as far as it got.
+  volleys.push(last)
   const { won = 0, lost = 0, motes = 0 } = g.s.count
   return { won, lost, motes, missed, serves, shots, otherTired, volley: volleys.reduce((a, b) => a + b, 0) / Math.max(1, volleys.length) }
 }
@@ -100,4 +102,65 @@ describe('the opening', () => {
     expect(r.began[4] / 60).toBeLessThan(35)
     expect(r.wait / 60).toBeLessThan(3)
   })
+})
+
+it('draws a ball towards a magnetic paddle', () => {
+  const land = (magnet: boolean) => {
+    const g = jump(3, 0)
+    if (magnet) for (let i = 0; i < 2; i++) g.s.stars[`Aql.${i}`] = 1
+    g.touch()
+    const sim = new CourtSim(g, () => 0.5)
+    while (!sim.balls.length) sim.update(1 / 60)
+    const [b] = sim.balls
+    Object.assign(b, { u: -0.2, v: 0.35, du: -1, dv: 0, wait: 0 })
+    for (let t = 0; t < 5 && b.u > -FACE + 0.06; t += 1 / 60) sim.update(1 / 60)
+    return Math.abs(b.v - sim.me.v)
+  }
+  expect(land(true)).toBeLessThan(land(false) - 0.03)
+})
+
+it('plays on while the player looks away, and costs them nothing', () => {
+  const g = jump(3, 0.3)
+  g.touch()
+  const sim = new CourtSim(g, () => 0.5)
+  while (!sim.balls.length) sim.update(1 / 60)
+  sim.rally = 40
+  sim.away = true
+  sim.me.v = sim.target = 0
+  Object.assign(sim.balls[0], { u: -0.2, v: 0, du: -1, dv: 0, wait: 0 })
+  while (sim.balls[0].du < 0) sim.update(1 / 60)
+  expect(sim.rally).toBe(41)
+  const slip = () => {
+    sim.balls.length = 1
+    Object.assign(sim.balls[0], { u: -0.9, v: 0.45, du: -1, dv: 0, speed: 0.6, wait: 0 })
+    sim.me.v = sim.target = -0.4
+  }
+  const wait = () => { for (let t = 0; t < 0.5; t += 1 / 60) sim.update(1 / 60) }
+  slip()
+  wait()
+  expect(sim.rally).toBe(40)
+  while (!sim.balls.length) sim.update(1 / 60)
+  // Looking back just as a ball slips by is forgiven too; the next one is not.
+  slip()
+  sim.away = false
+  wait()
+  expect(sim.rally).toBe(40)
+  while (!sim.balls.length) sim.update(1 / 60)
+  slip()
+  wait()
+  expect(sim.rally).toBeLessThan(40)
+})
+
+it('keeps the extra ball that Aquila gives in the Loop', () => {
+  const balls = (aquila: boolean) => {
+    const g = jump(4, 0)
+    g.s.phaseTau = 0
+    if (!aquila) delete g.s.stars['Aql.7']
+    else for (let i = 0; i < 8; i++) g.s.stars[`Aql.${i}`] ??= 1
+    g.touch()
+    const sim = new CourtSim(g, () => 0.5)
+    for (let t = 0; t < 30; t += 1 / 60) sim.update(1 / 60)
+    return sim.balls.length
+  }
+  expect([balls(false), balls(true)]).toEqual([2, 3])
 })

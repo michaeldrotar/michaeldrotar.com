@@ -4,7 +4,7 @@
  * Each constellation lists its stars' effects in the order they are reached.
  * Effects: `stat*1.2` multiplies, `stat+1` adds, `!flag` switches something on,
  * `@driver` scales with a count, `A | B` is a double star that offers a choice,
- * and ` x3` lets the star be brightened three times.
+ * whose second side also helps in every later phase, and ` x3` lets the star be brightened three times.
  *
  * `from` is the gate or constellation it grows out of; `at` is when in its
  * phase (0 to 1) its first star comes within reach.
@@ -43,22 +43,22 @@ export const CONSTELLATIONS: ConDef[] = [
   // The Rally
   c('Gem', 3, 'gate.2', 0, 'Two, facing the same way at last.', 'energy*2; rallyKeep+0.2', [
     'otherStamina*1.5', 'other*1.4', 'otherHit+0.5', 'otherSize*1.25', 'rallyPow*1.15 x2', '!otherAim', 'otherStamina*1.6', 'other*1.4',
-    'rallyKeep+0.2', 'otherHit+0.5', 'rallyPow*1.2 x2', 'otherSize*1.25',
+    'rallyKeep+0.2', 'otherHit+0.5', 'rallyPow*1.2 x2', 'otherStamina*1.3',
   ]),
   c('Cyg', 3, 'gate.2', 0.03, 'It crosses the whole sky without landing.', 'motePow*1.4; energy*1.5', [
     '!charge', 'moteRate*1.3', '!lantern', 'motePow*1.25', '!prism', 'moteRate*1.3', 'motePow*1.25', 'moteRate*1.3 x2', 'motePow*1.4',
   ]),
   c('CrB', 3, 'Gem', 0.25, 'A crown for whoever keeps going.', 'energy*2', [
-    'rallyCap*2', 'rallyPow*1.2', 'energy*1.3 x2', 'rallyCap*2', 'energy*1.05@rally', 'rallyKeep+0.2', 'rallyCap*2',
+    'rallyCap*2', 'size*1.25', 'energy*1.3 x2', 'rallyCap*2', 'energy*1.05@rally', 'rallyKeep+0.2', 'rallyCap*2',
   ]),
-  c('Aql', 3, 'Cyg', 0.35, 'It brings fire home in its claws.', 'balls+1; energy*1.3', [
-    'hit*1.4 x2', 'speed*1.25', 'ballSpeed*1.12', 'stamina*1.5', 'clean*1.4', 'hit*1.5 x2', 'ballSpeed*1.12', 'energy*1.5 | rallyPow*1.5',
+  c('Aql', 3, 'Cyg', 0.12, 'It brings fire home in its claws.', 'balls+1; energy*1.3', [
+    'hit*1.4 x2', '!magnet', 'speed*1.25', 'stamina*1.5', 'clean*1.4', 'hit*1.5 x2', 'magnet*1.6', 'energy*1.5 | rallyPow*1.5; active*1.6',
   ]),
 
   // The Loop
   c('Boo', 4, 'gate.3', 0, 'Someone has to walk the sky around.', 'energy*2; l.tempo*1.2', [
     'energy*1.25 x2', 'l.tempo*1.15 x2', 'energy*1.3 x2', 'l.pow*1.15 x2', 'energy*1.06@cons', 'local*1.3', 'energy*1.3 x2', 'comet+0.1',
-    'l.tempo*1.2', 'energy*1.5', 'local*1.3', 'energy*1.5 | active+0.2',
+    'l.tempo*1.2', 'energy*1.5', 'local*1.3', 'energy*1.5 | active*1.8',
   ]),
   c('Dra', 4, 'gate.3', 0.02, 'One more turn and its nose will touch its tail.', 'l.slots+1; energy*1.5', [
     'l.slots+1', '!l.split', 'l.slots+1', 'energy*1.25', '!l.charge', 'l.slots+1', '!l.hush', 'l.pow*1.2 x2', 'l.slots+1', '!l.echo',
@@ -74,7 +74,7 @@ export const CONSTELLATIONS: ConDef[] = [
   // The Reactor
   c('Peg', 5, 'gate.4', 0, 'It was born running.', 'energy*3', [
     'r.balls+1', 'energy*1.3 x2', 'r.speed*1.15 x3', '!r.splitter', 'energy*1.3 x2', 'r.balls+1', 'r.speed*1.2 x2', 'energy*1.06@cons',
-    'r.balls+2', 'energy*1.3 x2', 'r.speed*1.25', 'energy*1.5', 'r.balls+2', 'energy*1.5 | r.speed*1.3',
+    'r.balls+2', 'energy*1.3 x2', 'r.speed*1.25', 'energy*1.5', 'r.balls+2', 'energy*1.5 | r.speed*1.3; local*1.5',
   ]),
   c('Cep', 5, 'gate.4', 0.03, 'A house the way a child draws one.', 'r.slots+1; energy*2', [
     'r.slots+1', '!r.collector', 'r.paddle*1.2 x2', 'r.slots+1', 'r.collect*1.25 x3', '!r.capacitor', 'r.slots+1', 'r.collect*1.3 x2', 'r.slots+1', '!r.resonator',
@@ -94,14 +94,14 @@ export const CONSTELLATIONS: ConDef[] = [
     'a.tier*1.25 x3', 'energy*1.3 x2', 'a.tiers+1', 'a.tier*1.3 x3', 'a.cost*0.9 x2', 'energy*1.3 x2', 'a.auto+1', 'a.tier*1.3 x3',
     'a.tiers+1', 'energy*1.05@cons', 'a.auto+1', 'a.cost*0.88 x2', 'a.tier*1.4 x2', 'energy*1.35 x2', 'a.tiers+1', 'a.auto+1',
     'a.tier*1.4 x2', 'energy*1.4 x2', 'a.cost*0.85 x2', 'a.auto+2', 'a.tier*1.5 x2', 'energy*1.5', 'a.tiers+1', 'a.tier*1.6 x2',
-    'energy*1.5 x2', 'a.auto+2', 'energy*2 | a.tier*2',
+    'energy*1.5 x2', 'a.auto+2', 'energy*2 | a.tier*2; gift*2.5',
   ]),
   c('Tau', 6, 'gate.5', 0.05, 'Head down. Heavier with every step.', 'a.density*2; energy*2', [
     'a.density*1.2 x3', 'energy*1.3 x2', 'a.density*1.25 x2', 'local*1.3 x2', 'energy*1.006@stars', 'a.density*1.3 x2', '!a.autoCollapse',
     'energy*1.4 x2', 'a.density*1.3 x2', 'local*1.4', 'energy*1.5', 'a.density*1.5',
   ]),
   c('Leo', 6, 'Eri', 0.2, 'A warmth with teeth.', 'a.core*1.5; energy*2', [
-    'a.core*1.2 x3', 'energy*1.3 x2', 'a.core*1.25 x2', 'energy*1.03@log', 'a.core*1.3 x2', 'energy*1.4 x2', 'a.core*1.3 x2', 'energy*1.5', 'a.core*1.5 | local*1.6',
+    'a.core*1.2 x3', 'energy*1.3 x2', 'a.core*1.25 x2', 'energy*1.03@log', 'a.core*1.3 x2', 'energy*1.4 x2', 'a.core*1.3 x2', 'energy*1.5', 'energy*1.5 | a.core*1.5; local*1.4',
   ]),
   c('Lep', 6, 'Tau', 0.3, 'Always underfoot. Always a little ahead.', 'active+0.06; comets+1', [
     'a.drop*1.2', 'comet+0.1', 'active+0.04', '!a.swap', 'gift+0.1', 'a.drop*1.2', 'energy*1.002@mastery', 'active+0.04', 'comet+0.1', 'a.drop*1.25', 'gift+0.15',
@@ -111,7 +111,7 @@ export const CONSTELLATIONS: ConDef[] = [
   c('Sgr', 7, 'gate.6', 0, 'The arrow points to the heart of the galaxy.', 'energy*6; d.collect*1.5', [
     'd.collect*1.25 x3', '!d.mirrors', 'energy*1.3 x2', 'd.collect*1.25 x3', 'd.radius+1', 'd.mirror*1.25 x2', 'energy*1.3 x3', 'd.collect*1.3 x3',
     '!d.relay', 'energy*1.05@cons', 'd.mirror*1.3 x2', 'energy*1.35 x2', 'd.collect*1.3 x3', '!d.lens', 'd.mirror*1.3 x2', 'energy*1.4 x2',
-    'd.collect*1.4 x2', 'd.radius+1', 'd.mirror*1.4 x2', 'd.collect*1.4 x2', 'energy*1.5 x2', 'd.collect*1.5 x2', 'energy*1.5 x2', 'd.mirror*1.5', 'energy*2 | d.collect*2',
+    'd.collect*1.4 x2', 'd.radius+1', 'd.mirror*1.4 x2', 'd.collect*1.4 x2', 'energy*1.5 x2', 'd.collect*1.5 x2', 'energy*1.5 x2', 'd.mirror*1.5', 'energy*2 | d.collect*2; active*2',
   ]),
   c('Vir', 7, 'gate.6', 0.04, 'What you sow in the light comes back as light.', 'd.foundry*2; energy*2', [
     'd.foundry*1.25 x3', 'd.cost*0.9 x2', 'local*1.3 x2', 'energy*1.3 x2', 'd.foundry*1.3 x3', 'd.cost*0.9 x2', '!d.architect', 'd.radius+1',
@@ -134,7 +134,7 @@ export const CONSTELLATIONS: ConDef[] = [
   ]),
   c('Hya', 8, 'gate.7', 0.03, 'Lose a head and two more grow.', 'g.dredge*2; energy*3', [
     'g.dredge*1.25 x3', 'energy*1.35 x2', 'local*1.3 x2', 'g.dredge*1.25 x3', 'g.iron*0.9 x2', 'energy*1.4 x2', 'g.pressure+1 x2', 'g.dredge*1.3 x2',
-    'energy*1.005@stars', 'g.iron*0.88 x2', 'local*1.4 x2', 'g.pressure+2', 'energy*1.4 x2', 'g.dredge*1.4 x2', 'g.iron*0.85 x2', 'energy*1.5 x2', 'g.pressure+2', 'energy*2 | g.dredge*2',
+    'energy*1.005@stars', 'g.iron*0.88 x2', 'local*1.4 x2', 'g.pressure+2', 'energy*1.4 x2', 'g.dredge*1.4 x2', 'g.iron*0.85 x2', 'energy*1.5 x2', 'g.pressure+2', 'energy*2 | g.dredge*2; local*1.6',
   ]),
   c('CMa', 8, 'Sco', 0.2, 'The brightest thing left, following close.', 'g.yield*2', [
     'g.yield*1.25 x3', '!g.balance', 'energy*1.35 x3', 'g.burn*1.3 x2', 'energy*1.03@log', 'g.yield*1.3 x3', 'gift+0.15', 'energy*1.4 x2', 'g.burn*1.4 x2', 'comet+0.1', 'energy*1.5',
@@ -146,7 +146,7 @@ export const CONSTELLATIONS: ConDef[] = [
 
   // Supernova
   c('Pav', 9, 'gate.8', 0, 'The tail opens. A hundred eyes.', 'energy*5; n.waves+1', [
-    'n.yield*1.3 x2', 'n.nebulae+2', 'energy*1.4 x2', 'n.waves+1', 'n.yield*1.35 x2', 'n.nebulae+2', 'energy*1.4 x2', 'n.yield*1.4 x2', 'n.nebulae+2', 'energy*2 | n.speed*1.4',
+    'n.yield*1.3 x2', 'n.nebulae+2', 'energy*1.4 x2', 'n.waves+1', 'n.yield*1.35 x2', 'n.nebulae+2', 'energy*1.4 x2', 'n.yield*1.4 x2', 'n.nebulae+2', 'energy*2 | n.speed*1.4; active*2',
   ]),
   c('Vel', 9, 'gate.8', 0.05, 'Sails, and finally a wind.', 'n.speed*1.3; energy*2', [
     'n.speed*1.2 x2', 'energy*1.4 x2', '!n.auto', 'n.speed*1.2 x2', 'n.waves+1', 'local*1.4 x2', 'n.speed*1.25', 'energy*1.5',
@@ -206,19 +206,21 @@ export interface GateDef {
   to: number
   name: string
   text: string
+  /** In plain words, what opening it changes. */
+  gives: string
   /** Finished constellations of the current phase needed first. */
   need: number
 }
 
 export const GATES: GateDef[] = [
-  { to: 3, name: 'Stop counting', text: 'What if neither of you misses?', need: 2 },
-  { to: 4, name: 'Muscle memory', text: 'Let go and see if the rally stops.', need: 2 },
-  { to: 5, name: 'Close the ring', text: 'The others have heard the rhythm. Make room for them.', need: 2 },
-  { to: 6, name: 'Let them touch', text: 'Two balls brush past each other. Let them come closer.', need: 3 },
-  { to: 7, name: 'Ignition', text: 'It is heavy enough. It only needs one more push.', need: 2 },
-  { to: 8, name: 'The last of the hydrogen', text: 'It has used up the fuel it was born with.', need: 3 },
-  { to: 9, name: 'Iron', text: 'The star can no longer hold its own weight.', need: 3 },
-  { to: 10, name: 'What is left', text: 'In the middle of all that light there is something that gives none back.', need: 2 },
+  { to: 3, name: 'Stop counting', gives: 'You and the Other play together. Longer rallies earn more energy.', text: 'What if neither of you misses?', need: 2 },
+  { to: 4, name: 'Muscle memory', gives: 'Your paddle plays on its own. You earn energy while you’re away.', text: 'Let go and see if the rally stops.', need: 2 },
+  { to: 5, name: 'Close the ring', gives: 'The court curls into a ring. Fit it with paddles and other modules.', text: 'The others have heard the rhythm. Make room for them.', need: 2 },
+  { to: 6, name: 'Let them touch', gives: 'The balls merge. You gather matter around a core.', text: 'Two balls brush past each other. Let them come closer.', need: 3 },
+  { to: 7, name: 'Ignition', gives: 'The core becomes a star, and you build a shell around it.', text: 'It is heavy enough. It only needs one more push.', need: 2 },
+  { to: 8, name: 'The last of the hydrogen', gives: 'The star swells into a red giant, burning in layers.', text: 'It has used up the fuel it was born with.', need: 3 },
+  { to: 9, name: 'Iron', gives: 'The star explodes. You gather the gas into new stars.', text: 'The star can no longer hold its own weight.', need: 3 },
+  { to: 10, name: 'What is left', gives: 'A black hole. It grows heavier with each constellation you give it.', text: 'In the middle of all that light there is something that gives none back.', need: 2 },
 ]
 
 export interface DarkStar {

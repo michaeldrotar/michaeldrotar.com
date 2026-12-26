@@ -38,6 +38,8 @@ export const courtScene = ((ctx) => {
   let tall = false
   let flip = 1
   let held = { up: false, down: false }
+  /** Where the keyboard pulls from in the Loop, and how long ago it was last used. */
+  const hand = { u: 0, v: 0, on: false, dirs: new Set<string>(), idle: 99 }
   let keyed = false
   let beat = 0
   let beatT = 0
@@ -55,8 +57,10 @@ export const courtScene = ((ctx) => {
 
   return {
     sim,
+    /** Which beat of the loop is sounding. */
+    get beat() { return beat },
     get hint() {
-      if (ctx.place === 4) return ctx.touch ? 'Hold a finger down to pull the balls through sparks.' : 'Click and hold to pull the balls through sparks.'
+      if (ctx.place === 4) return ctx.touch ? 'Hold to pull the balls through sparks for energy.' : 'Hold the mouse button or Space to pull the balls through sparks.'
       if (ctx.place === 3) return 'Keep the rally going. Aim for the drifting motes.'
       if (ctx.place === 2) return 'Set off early. Stand still to catch your breath.'
       return ''
@@ -64,7 +68,17 @@ export const courtScene = ((ctx) => {
     update(dt) {
       sim.phase = ctx.place
       sim.auto = game.remembers && ctx.place < 4
+      sim.away = ctx.away
       if (keyed) sim.target = held.up ? sim.me.v - 0.5 : held.down ? sim.me.v + 0.5 : sim.me.v
+      if (ctx.place === 4) {
+        const d = (code: string) => (hand.dirs.has(code) ? 1 : 0)
+        const x = d('ArrowRight') - d('ArrowLeft')
+        const y = d('ArrowDown') - d('ArrowUp')
+        hand.idle = x || y || hand.on ? 0 : hand.idle + dt
+        hand.u = clamp(hand.u + (tall ? -y : x) * flip * dt * 0.9, -0.92, 0.92)
+        hand.v = clamp(hand.v + (tall ? x : y) * dt * 0.9, -W, W)
+        if (hand.on) sim.well = { u: hand.u, v: hand.v }
+      }
       sim.update(dt)
       const hits = game.s.count.hits ?? 0
       seen = near(seen, ctx.place > 1 ? 1 : clamp(hits / 10), 0.7, dt)
@@ -122,12 +136,15 @@ export const courtScene = ((ctx) => {
           dust.burst(x, y, 34, 0.7, 0.005, MOTE[e.kind], 1.1)
           sound.chime(7, 3, 0.35)
           flare = Math.max(flare, 0.7)
-          ctx.say({ quicken: 'Quicken', split: 'Split', charge: 'Charge', lantern: 'Lantern', prism: 'Prism' }[e.kind], x, y, MOTE[e.kind], 15)
+          const by = sim.boost(e.ball)
+          ctx.say(e.kind === 'split' ? 'Split · extra ball' : `${{ quicken: 'Quicken', charge: 'Charge', lantern: 'Lantern', prism: 'Prism' }[e.kind]} · ${e.kind === 'charge' ? 6 : 4} hits · now ×${by.toFixed(1)}`, x, y, MOTE[e.kind], 16)
         } else if (e.type === 'spark') {
           const c = mix([0.55, 0.75, 1], [1, 0.8, 0.45], clamp(e.chain / 20))
           dust.burst(x, y, 7, 0.4, 0.004, c, 0.7)
           sound.note(4 + (e.chain % 12), { vol: 0.34, pan })
           ctx.reward((2.1 / Math.sqrt(game.stat('spark'))) * (1 + Math.min(30, e.chain) * 0.07), x, y, c)
+          game.bump('feat.sparks')
+          game.best('feat.sparkRow', e.chain)
           lastChain = Math.max(lastChain, e.chain)
         } else if (e.type === 'lunge') sound.note(-5, { vol: 0.3, dur: 0.5, type: 'triangle' })
       }
@@ -273,6 +290,14 @@ export const courtScene = ((ctx) => {
         g.arc(x, y, 0.045, 0.003, -Math.PI / 2, TAU * sim.pull, [0.85, 0.8, 1], 0.9, 0.03)
       }
 
+      if (place === 4 && hand.idle < 4 && !hand.on) {
+        const x = X(hand.u, hand.v)
+        const y = Y(hand.u, hand.v)
+        const a = clamp(4 - hand.idle) * 0.8
+        g.ring(x, y, 0.03, 0.0018, [0.85, 0.8, 1], a)
+        g.disc(x, y, 0.004, [0.85, 0.8, 1], a)
+      }
+
       for (const b of sim.balls) {
         if (b.wait > 0) g.ring(X(b.u, b.v), Y(b.u, b.v), 0.02 + 0.08 * b.wait, 0.0016, wall, 0.7 * (1 - b.wait))
         const c: RGB = b.prism > 0 ? [0.8 + 0.6 * Math.sin(g.t * 5), 0.8 + 0.6 * Math.sin(g.t * 5 + 2.1), 0.8 + 0.6 * Math.sin(g.t * 5 + 4.2)] : b.charge > 0 ? MOTE.charge : b.lantern > 0 ? MOTE.lantern : b.quick > 0 ? MOTE.quicken : b.life < Infinity ? MOTE.split : place >= 4 ? [0.75, 0.7, 1] : [0.85, 0.9, 1]
@@ -282,6 +307,12 @@ export const courtScene = ((ctx) => {
         const r = 0.0125 + (b.charge > 0 ? 0.003 : 0) + 0.004 * warmth
         trails.get(b)?.draw(g, r * 0.8, c, 0.4 * fade * from)
         g.disc(X(b.u, b.v), Y(b.u, b.v), r, scale(mix(c, WHITE, 0.5), 1.5), fade * from, 0.1 + 0.04 * warmth, 0.5)
+        // One dot for every boosted hit it has left.
+        const left = Math.max(b.quick, b.charge, b.lantern, b.prism)
+        for (let i = 0; i < left; i++) {
+          const a = g.t * 2 + (i * TAU) / left
+          g.disc(X(b.u, b.v) + Math.cos(a) * 0.034, Y(b.u, b.v) + Math.sin(a) * 0.034, 0.0042, scale(c, 1.4), fade, 0.012, 0.4)
+        }
       }
 
       // The paddles. Yours is lit from within by the stamina it has left.
@@ -297,6 +328,30 @@ export const courtScene = ((ctx) => {
         const h = half * clamp(fill)
         if (h > 0.002) g.line(X(u, v - h), Y(u, v - h), X(u, v + h), Y(u, v + h), 0.0075, scale(mix(body, WHITE, 0.35 + flash * 0.5), 1.1 + flash * 1.6), a * p, 0.05, 0.5)
       }
+      const field = (u: number, p: typeof me, c: RGB) => {
+        const way = u < 0 ? 1 : -1
+        const range = sim.fieldRange()
+        for (let i = 0; i < 3; i++) {
+          // Lines of force, closing in on the paddle.
+          const k = 1 - ((g.t * (0.25 + 0.5 * p.field) + i / 3) % 1)
+          const deep = range * 0.8 * k
+          const wide = p.half + 0.05 + 0.1 * k
+          let px = 0
+          let py = 0
+          for (let j = 0; j <= 14; j++) {
+            const t = (j / 14 - 0.5) * Math.PI
+            const w = p.v + Math.sin(t) * wide
+            const d = u + way * Math.cos(t) * deep
+            const x = X(d, w)
+            const y = Y(d, w)
+            if (j && Math.abs(w) < W) g.strip(px, py, x, y, 0.0011, c, (0.1 + 0.55 * p.field) * Math.sin(k * Math.PI), 0.012, 0.3)
+            px = x
+            py = y
+          }
+        }
+      }
+      if (place > 1 && sim.magnetic(true)) field(-FACE, me, mine)
+      if (place > 1 && sim.magnetic(false)) field(FACE, sim.other, theirs)
       pad(-FACE - 0.018, me.v, me.half, mine, awake * (place === 1 ? 0.35 + 0.65 * seen : 1), me.energy, me.flash, me.tired)
       if (sim.lunging > 0) pad(-FACE - 0.018, me.v - me.vel * 0.05, me.half, mine, 0.3, 1, 0, false)
       if (there > 0.01) pad(FACE + 0.018, sim.other.v, sim.other.half, theirs, ease(there), sim.other.energy, sim.other.flash, sim.other.tired)
@@ -322,10 +377,17 @@ export const courtScene = ((ctx) => {
       else sim.target = v
     },
     key(code, down) {
-      const up = ['ArrowUp', 'KeyW', 'ArrowLeft', 'KeyA'].includes(code)
-      const dn = ['ArrowDown', 'KeyS', 'ArrowRight', 'KeyD'].includes(code)
+      if (ctx.place === 4) {
+        if (code === 'Space') {
+          hand.on = down
+          if (!down) sim.well = null
+        } else if (code.startsWith('Arrow')) down ? hand.dirs.add(code) : hand.dirs.delete(code)
+        else return false
+        return true
+      }
+      const up = code === 'ArrowUp' || code === 'ArrowLeft'
+      const dn = code === 'ArrowDown' || code === 'ArrowRight'
       if (!up && !dn) return false
-      if (ctx.place === 4) return false
       keyed = true
       if (up) held.up = down
       else held.down = down

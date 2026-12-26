@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
-import { DARK_STARS } from '../data/constellations'
+import { useEffect, useState } from 'preact/hooks'
+import { CONSTELLATIONS, DARK_STARS } from '../data/constellations'
+import { ABOUT } from '../data/guide'
+import { FLAGS } from '../data/stats'
 import { describe, parse } from '../core/effects'
 import { mult, num, time } from '../core/format'
 import { CON, SKY } from '../core/game'
+import { lightAll, type Haul } from '../core/haul'
 import type { PhaseId } from '../core/types'
 import { PHASES } from '../scenes/scene'
-import { app, redraw, useLive, wide, zoom } from './app'
+import { app, redraw, show, useLive, wide, zoom } from './app'
 import { toast } from './director'
 import * as I from './icons'
 import { Button } from './kit'
@@ -15,89 +18,256 @@ let map: SkyMap | null = null
 /** The one sky, so that it remembers where the player was looking. */
 export const skyMap = () => (map ??= new SkyMap(app.game))
 
+/** What the sky is showing besides stars. */
+const ui = {
+  /** The list of constellations. Beside the map where there is room, over it where there is not. */
+  chart: innerWidth >= 900,
+  haul: null as Haul | null,
+  /** A constellation waiting for another to be tied to. */
+  tie: null as string | null,
+}
+let pickedAt = 0
+
+function close() {
+  app.sky = false
+  redraw()
+}
+function act(p: Pick) {
+  const g = app.game
+  if (p.kind === 'gate') {
+    if (g.openGate()) close()
+  } else if (p.kind === 'dark') g.buyDark(p.id)
+  else g.buy(`${p.con}.${p.i}`)
+  redraw()
+}
+function able(p: Pick): boolean {
+  const g = app.game
+  if (p.kind === 'star') return g.canBuy(`${p.con}.${p.i}`)
+  if (p.kind === 'dark') return g.darkOpen(p.id) && g.s.echoes >= DARK_STARS.find((d) => d.id === p.id)!.cost
+  const gate = g.gate()
+  return !!gate?.ready && g.s.energy >= gate.cost
+}
+function takeAll() {
+  ui.haul = lightAll(app.game)
+  if (!ui.haul.stars.length) ui.haul = null
+  redraw()
+}
+/** Constellations the player has found: those with something left to do, then the finished ones. */
+function known() {
+  const g = app.game
+  const all = CONSTELLATIONS.filter((c) => g.conOpen(c.id) || g.rank(`${c.id}.0`))
+  const done = all.filter((c) => (g.finished.includes(c.id) || g.s.swallowed.includes(c.id)) && !c.fx.some((_, i) => g.canBuy(`${c.id}.${i}`)))
+  return { open: all.filter((c) => !done.includes(c)), done }
+}
+const lit = (con: string) => CON[con].fx.filter((_, i) => app.game.rank(`${con}.${i}`)).length
+
+const STEP: Record<string, [number, number]> = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] }
+
+/** Keys while the sky is open. Returns true if the key was used. */
+export function skyKey(e: KeyboardEvent): boolean {
+  const m = skyMap()
+  const g = app.game
+  const p = m.picked
+  const way = STEP[e.code]
+  if (way) m.step(...way)
+  else if (e.code === 'Escape') {
+    if (ui.haul) ui.haul = null
+    else if (ui.tie) ui.tie = null
+    else return false
+    redraw()
+  } else if (e.code === 'Enter' || e.code === 'Space') {
+    // Holding or hammering the key lights star after star, but a gate deserves a moment.
+    if (p && able(p)) (p.kind === 'gate' && (e.repeat || performance.now() - pickedAt < 700)) || act(p)
+    else m.next()
+  } else if (e.code === 'KeyN') m.next()
+  else if (e.code === 'KeyF') takeAll()
+  else if (e.code === 'KeyL') toggleChart()
+  else if (e.code === 'Equal' || e.code === 'NumpadAdd') m.nearer(1.4)
+  else if (e.code === 'Minus' || e.code === 'NumpadSubtract') m.nearer(1 / 1.4)
+  else if (e.code === 'Digit0' || e.code === 'Numpad0') m.frame()
+  else if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
+    const { open, done } = known()
+    const list = [...open, ...done]
+    const at = p?.kind === 'star' ? list.findIndex((c) => c.id === p.con) : -1
+    if (list.length) m.look(list[e.code === 'BracketRight' ? (at + 1) % list.length : (Math.max(at, 0) + list.length - 1) % list.length].id)
+  } else return false
+  return true
+}
+function toggleChart() {
+  ui.chart = !ui.chart
+  redraw()
+}
+
 export function SkyView() {
   useLive(4)
   const g = app.game
   const s = g.s
   const m = skyMap()
   const [pick, setPick] = useState<Pick | null>(m.picked)
-  const [tie, setTie] = useState<string | null>(null)
-  const tieRef = useRef(tie)
-  tieRef.current = tie
+  const { tie, haul } = ui
   useEffect(() => {
     m.onPick = (p) => {
-      if (tieRef.current && p?.kind === 'star') {
-        const why = g.filamentBlock(tieRef.current, p.con)
+      pickedAt = performance.now()
+      if (ui.tie && p?.kind === 'star') {
+        const why = g.filamentBlock(ui.tie, p.con)
         if (why) toast('Can’t tie these together', why)
-        else g.tie(tieRef.current, p.con)
-        setTie(null)
+        else g.tie(ui.tie, p.con)
+        ui.tie = null
       }
       setPick(p)
     }
+    m.onHover = redraw
     app.host.overlay = m
     m.open()
-    const key = (e: KeyboardEvent) => {
-      if (e.code === 'Escape') close()
-      if (e.code === 'Space' || e.code === 'Tab') {
-        if (e.target instanceof HTMLButtonElement && e.code === 'Space') return
-        e.preventDefault()
-        m.next()
-      }
-      if (e.code === 'Enter' && m.picked && !(e.target instanceof HTMLButtonElement)) act(m.picked)
-    }
-    addEventListener('keydown', key)
     return () => {
       app.host.overlay = null
-      removeEventListener('keydown', key)
+      m.hover = null
+      ui.haul = ui.tie = null
     }
   }, [])
   const side = wide()
-  m.inset = { right: side && pick ? Math.min(380, innerWidth * 0.48) * zoom() : 0, bottom: !side && pick ? 210 : 0 }
-
-  const close = () => {
-    app.sky = false
-    redraw()
-  }
-  const act = (p: Pick) => {
-    if (p.kind === 'gate') {
-      if (g.openGate()) close()
-    } else if (p.kind === 'dark') g.buyDark(p.id)
-    else g.buy(`${p.con}.${p.i}`)
-    redraw()
+  const big = innerWidth >= 900
+  const card = !!pick || !!haul
+  m.inset = {
+    left: ui.chart && big ? 268 * zoom() : 0,
+    right: side && card ? Math.min(380, innerWidth * 0.48) * zoom() : 0,
+    bottom: !side && card ? 210 : 0,
   }
   const can = g.affordable()
   const gate = g.gate()
   const near = can.length + (gate?.ready && s.energy >= gate.cost ? 1 : 0)
   const next = near ? null : g.nearest()
-  const buyAll = () => {
-    for (let k = 0; k < 400; k++) {
-      const next = g.affordable().sort((a, b) => g.cost(a) - g.cost(b))[0]
-      if (!next || !g.buy(next)) break
-    }
-    redraw()
-  }
+  const wantsNext = g.starCount > 0
 
   return (
-    <div class="sky">
+    <div class="sky" style={{ '--shift': `${(m.inset.left - m.inset.right) / 2 / zoom()}px` }}>
       <header class="sky-top">
-        <Button kind="quiet" onClick={close} label="Back to the game"><I.Back /></Button>
+        <Button kind="quiet" onClick={close} label="Back to the game" title="Back (E)"><I.Back /></Button>
         <div>
           <b class="price">{num(s.energy, s.settings.sci)}</b>
           <span class="note"> {num(g.rate() * (g.auto ? g.pace() : 1), s.settings.sci)}/s{s.cycle > 1 ? ` · ${s.echoes} ${s.echoes === 1 ? 'echo' : 'echoes'}` : ''}</span>
         </div>
+        {wantsNext && <Button kind="quiet" onClick={toggleChart} label="List of constellations" title="List (L)" on={ui.chart}><I.List /></Button>}
       </header>
-      {tie && <p class="hint sky-hint">Tie a finished constellation to {SKY[tie].name}. <Button kind="quiet" onClick={() => setTie(null)}>Cancel</Button></p>}
-      {pick ? (
-        <Card pick={pick} act={() => act(pick)} close={() => m.select(null)} tie={(id) => setTie(id)} />
+      <div class="sky-zoom">
+        <Button kind="quiet" onClick={() => m.nearer(1 / 1.4)} label="Zoom out" title="Zoom out (−)"><I.Minus /></Button>
+        <Button kind="quiet" onClick={() => m.nearer(1.4)} label="Zoom in" title="Zoom in (+)"><I.Plus /></Button>
+        <Button kind="quiet" onClick={() => m.frame()} label="Show everything within reach" title="Show everything within reach (0)"><I.Fit /></Button>
+      </div>
+      {ui.chart && wantsNext && <Chart at={pick?.kind === 'star' ? pick.con : pick?.kind ?? ''} go={(f) => { ui.haul = null; if (!big) ui.chart = false; f(); redraw() }} />}
+      {tie && <p class="hint sky-hint">Tie a finished constellation to {SKY[tie].name}. <Button kind="quiet" onClick={() => { ui.tie = null; redraw() }}>Cancel</Button></p>}
+      {haul ? <HaulCard haul={haul} at={pick} /> : pick ? (
+        <Card pick={pick} act={() => act(pick)} close={() => m.select(null)} tie={(id) => { ui.tie = id; redraw() }} />
       ) : (
         g.starCount === 0 && !tie && <p class="hint sky-hint">Touch the light.</p>
       )}
-      <div class={`sky-tools ${pick ? 'with-card' : ''}`}>
-        {g.starCount > 0 && (near || !next ? <Button onClick={() => m.next()} disabled={!near}>{near ? `Next · ${near} ready` : 'All lit here'}</Button> : (
-          <Button onClick={() => m.select(next, true)}>Next: {next.kind === 'gate' ? g.gate()!.name : SKY[next.con].stars[next.i].name}, {soon(g.wait(next.cost))}</Button>
+      {m.hover && !(pick && JSON.stringify(pick) === JSON.stringify(m.hover.pick)) && <Tip {...m.hover} />}
+      <div class={`sky-tools ${card ? 'with-card' : ''}`}>
+        {wantsNext && (near || !next ? <Button onClick={() => m.next()} disabled={!near}>{near ? <>Next · {near} ready <kbd>N</kbd></> : 'All lit here'}</Button> : (
+          <Button onClick={() => m.select(next, true)}>Next · {next.kind === 'gate' ? g.gate()!.name : SKY[next.con].stars[next.i].name}, {soon(g.wait(next.cost))}</Button>
         ))}
-        {can.length >= 4 && <Button onClick={buyAll} title="Light or brighten stars, cheapest first">Light all I can</Button>}
+        {can.length >= 2 && <Button onClick={takeAll} title="Light or brighten stars, cheapest first">Light all I can <kbd>F</kbd></Button>}
       </div>
+    </div>
+  )
+}
+
+/** Every constellation found so far: what it is for, how far along it is, and what is ready. */
+function Chart({ at, go }: { at: string; go: (f: () => void) => void }) {
+  const g = app.game
+  const m = skyMap()
+  const gate = g.gate()
+  const ready = new Map<string, number>()
+  for (const id of g.affordable()) ready.set(id.split('.')[0], (ready.get(id.split('.')[0]) ?? 0) + 1)
+  const { open, done } = known()
+  const row = (c: (typeof open)[number]) => {
+    const whole = g.finished.includes(c.id) || g.s.swallowed.includes(c.id)
+    return (
+      <button key={c.id} class={`chart-row ${at === c.id ? 'on' : ''}`} onClick={() => go(() => m.look(c.id))}>
+        <span>{whole ? SKY[c.id].name : ABOUT[c.id]}<small>{whole ? ABOUT[c.id] : `${lit(c.id)} of ${c.fx.length} lit`}</small></span>
+        {ready.has(c.id) && <em>{ready.get(c.id)}</em>}
+      </button>
+    )
+  }
+  return (
+    <nav class="chart" aria-label="Constellations">
+      {gate && g.s.phase > 1 && (
+        <button class={`chart-row ${at === 'gate' ? 'on' : ''}`} onClick={() => go(() => m.select({ kind: 'gate' }, true))}>
+          <span>{gate.name}<small>{gate.ready ? 'Gate' : `Gate · finish ${gate.need - gate.done} more ${gate.need - gate.done === 1 ? 'constellation' : 'constellations'}`}</small></span>
+          {gate.ready && g.s.energy >= gate.cost && <em>!</em>}
+        </button>
+      )}
+      {open.map(row)}
+      {done.length > 0 && (
+        <details>
+          <summary>{done.length} finished</summary>
+          {done.map(row)}
+        </details>
+      )}
+    </nav>
+  )
+}
+
+/** What a star would do, without selecting it. */
+function Tip({ pick, sx, sy }: { pick: Pick; sx: number; sy: number }) {
+  const g = app.game
+  const z = zoom()
+  let title: string
+  let text: string
+  let price: string | null = null
+  if (pick.kind === 'gate') {
+    const gate = g.gate()
+    if (!gate) return null
+    title = gate.name
+    text = gate.gives
+    if (gate.ready) price = `${num(gate.cost, g.s.settings.sci)} energy`
+  } else if (pick.kind === 'dark') {
+    const d = DARK_STARS.find((x) => x.id === pick.id)!
+    title = d.name
+    text = d.text
+  } else {
+    const id = `${pick.con}.${pick.i}`
+    title = SKY[pick.con].stars[pick.i].name
+    text = effects(id)
+    if (!g.maxed(id) && !g.asleep(pick.con)) price = `${num(g.cost(id), g.s.settings.sci)} energy`
+  }
+  const left = sx / z + 250 > innerWidth / z
+  return (
+    <div class="tip" style={{ top: `${sy / z + 14}px`, ...(left ? { right: `${(innerWidth - sx) / z + 14}px` } : { left: `${sx / z + 14}px` }) }}>
+      <b>{title}</b><span>{text}</span>{price && <span class="price">{price}</span>}
+    </div>
+  )
+}
+
+const effects = (id: string) => {
+  const [con, i] = id.split('.')
+  const fx = parse(CON[con].fx[+i])
+  const own = app.game.rank(id) ? fx.options[app.game.s.choice[id] ?? 0] : null
+  return (own ? [own] : fx.options).map((o) => o.map((e) => describe(e)).join(', ')).join(' or ')
+}
+
+/** Everything one press has just lit. */
+function HaulCard({ haul, at }: { haul: Haul; at: Pick | null }) {
+  const g = app.game
+  const n = haul.stars.reduce((a, b) => a + b.n, 0)
+  return (
+    <div class="sky-card">
+      <CardHead title={`${haul.stars.length} ${haul.stars.length === 1 ? 'star' : 'stars'} lit or brightened`} sub={`${n} ${n === 1 ? 'upgrade' : 'upgrades'}`} close={() => { ui.haul = null; redraw() }} />
+      {haul.flags.map((f) => <p key={f} class="new">{FLAGS[f]}</p>)}
+      {haul.cons.map((c) => <p key={c}><b class="price">{SKY[c].name}</b> is complete. {parse(CON[c].bonus).options[0].map((e) => describe(e)).join(', ')}</p>)}
+      {haul.stars.some((x) => g.forks().includes(x.id)) && <Button onClick={() => show('build')}><I.Fork /> Double stars · new choice <kbd>B</kbd></Button>}
+      {haul.stats.length > 0 && <div>{haul.stats.map((x) => <div class="stat" key={x.label}><span>{x.label}</span><b class="good">{x.change}</b></div>)}</div>}
+      <details open={haul.stars.length <= 6}>
+        <summary>Each star</summary>
+        {haul.stars.map(({ id }) => {
+          const [con, i] = id.split('.')
+          return (
+            <button key={id} class={`chart-row ${at?.kind === 'star' && `${at.con}.${at.i}` === id ? 'on' : ''}`} onClick={() => skyMap().select({ kind: 'star', con, i: +i }, true)}>
+              <span>{SKY[con].stars[+i].name}<small>{effects(id)}</small></span>
+            </button>
+          )
+        })}
+      </details>
     </div>
   )
 }
@@ -122,12 +292,13 @@ function Card({ pick, act, close, tie }: { pick: Pick; act: () => void; close: (
       <div class="sky-card">
         <CardHead title={gate.name} sub={`After ${PHASES[s.phase].name}`} close={close} />
         <p class="story">{gate.text}</p>
+        <p>{gate.gives}</p>
         {!gate.ready ? (
           <p class="note">Finish {gate.need} constellations in this phase. {gate.done} complete.</p>
         ) : (
           <>
             <Price cost={gate.cost} />
-            <Button kind="main" disabled={s.energy < gate.cost} onClick={act}>{gate.name}</Button>
+            <Button kind="main" disabled={s.energy < gate.cost} onClick={act}>{gate.name} <kbd>Enter</kbd></Button>
           </>
         )}
       </div>
@@ -165,14 +336,15 @@ function Card({ pick, act, close, tie }: { pick: Pick; act: () => void; close: (
   const side = s.choice[id] ?? 0
   return (
     <div class="sky-card">
-      <CardHead title={star.name} sub={whole || gone ? SKY[pick.con].name : knows ? `${left} ${left === 1 ? 'star' : 'stars'} missing` : 'A star'} close={close} />
+      <CardHead title={star.name} sub={whole || gone ? SKY[pick.con].name : knows ? `${ABOUT[pick.con]} · ${left} ${left === 1 ? 'star' : 'stars'} missing` : ABOUT[pick.con]} close={close} />
       {g.asleep(pick.con) && rank > 0 && <p class="note">Kept from your last life. It wakes in {PHASES[con.phase as PhaseId].name}.</p>}
       {gone ? <p class="note">Given to the dark. Its weight stays with you.</p> : fx.options.length > 1 ? (
         <div class="fork">
-          <span class="note">A double star. Choose one effect. You can switch at any time.</span>
+          {!rank && <span class="note">Light this double star to choose a bonus.</span>}
           {fx.options.map((o, k) => (
-            <button key={k} class={`btn ${side === k ? 'main' : ''}`} aria-pressed={side === k} onClick={() => { g.choose(id, k); redraw() }}>{o.map((e) => describe(e)).join(', ')}</button>
+            <p key={k} class={rank && side !== k ? 'note' : ''}>{k > 0 && <span class="note">or </span>}{o.map((e) => describe(e)).join(', ')}{rank > 0 && side === k && <span class="good"> · chosen</span>}</p>
           ))}
+          {rank > 0 && !g.asleep(pick.con) && <Button onClick={() => show('build')}><I.Fork /> Double stars <kbd>B</kbd></Button>}
         </div>
       ) : (
         <div class="fx">
@@ -183,7 +355,7 @@ function Card({ pick, act, close, tie }: { pick: Pick; act: () => void; close: (
       {!gone && !max && !g.asleep(pick.con) && (
         <>
           <Price cost={cost} />
-          <Button kind="main" disabled={!g.canBuy(id)} onClick={act}>{rank ? 'Brighten' : 'Light'}</Button>
+          <Button kind="main" disabled={!g.canBuy(id)} onClick={act}>{rank ? 'Brighten' : 'Light'} <kbd>Enter</kbd></Button>
         </>
       )}
       {whole && !gone && (

@@ -15,7 +15,7 @@ export function Settings() {
     app.host.gfx.quality = set.quality
     redraw()
   }
-  const Toggle = ({ k, label, hint }: { k: 'calm' | 'sci'; label: string; hint: string }) => (
+  const toggle = (k: 'calm' | 'sci' | 'keys', label: string, hint: string) => (
     <label class="toggle"><span><b>{label}</b><small>{hint}</small></span><input type="checkbox" checked={set[k]} onChange={() => { set[k] = !set[k]; change() }} /></label>
   )
   const elsewhere = 'Parallax is open in another tab. Close that one first.'
@@ -36,8 +36,9 @@ export function Settings() {
         <header class="tabs"><h2>Settings</h2><Button kind="quiet" label="Close" onClick={() => show(null)}><I.Close /></Button></header>
         <label class="field">Sounds<Slider label="Sounds" value={set.sound} onInput={(v) => { set.sound = v; app.sound.unlock(); change() }} /></label>
         <label class="field">Music<Slider label="Music" value={set.music} onInput={(v) => { set.music = v; app.sound.unlock(); change() }} /></label>
-        <Toggle k="calm" label="Less motion" hint="Less shaking and softer flashes" />
-        <Toggle k="sci" label="Scientific notation" hint="1.23e9 instead of 1.23B" />
+        {toggle('keys', 'Steer with keys only', 'Move the mouse without moving your paddle')}
+        {toggle('calm', 'Less motion', 'Less shaking and softer flashes')}
+        {toggle('sci', 'Scientific notation', '1.23e9 instead of 1.23B')}
         <label class="field">Picture
           <select value={String(set.quality)} onChange={(e) => { set.quality = +(e.target as HTMLSelectElement).value; change() }}>
             <option value="1">Sharp</option><option value="0.7">Balanced</option><option value="0.45">Fast</option>

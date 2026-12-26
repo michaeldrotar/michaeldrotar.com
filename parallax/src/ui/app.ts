@@ -5,7 +5,7 @@ import type { Sound } from '../audio/sound'
 import type { Away } from '../core/game'
 import type { PhaseId } from '../core/types'
 
-export type View = null | 'panel' | 'journal' | 'settings' | 'dream' | 'comet'
+export type View = null | 'panel' | 'journal' | 'settings' | 'dream' | 'comet' | 'guide' | 'build'
 
 /** Everything the interface shares. Mutate, then call `redraw()`. */
 export const app = {
@@ -27,6 +27,8 @@ export const app = {
   quiet: 0,
   /** Why progress is not being saved, for as long as that is so. */
   warn: '',
+  /** The player has used a key: show which ones there are, whatever the device. */
+  keyed: false,
   /** This tab holds the save. */
   owner: false,
 }
@@ -54,8 +56,18 @@ export const wide = () => innerWidth >= 900 || (innerWidth > innerHeight && inne
 /** How much the interface is enlarged on very big screens. */
 export const zoom = () => (innerWidth >= 1800 && innerHeight >= 1000 ? 1.25 : 1)
 
+export function toggleSky() {
+  // Come back to the build panel, but not to a dialog.
+  if (app.view && app.view !== 'panel') {
+    app.view = null
+    app.sky = true
+  } else app.sky = !app.sky
+  redraw()
+}
+
 export function show(view: View) {
-  app.view = app.view === view ? null : view
-  if (app.view) app.sky = false
+  // From the sky, the build panel comes back even if it was open before.
+  app.view = app.view === view && !(app.sky && view === 'panel') ? null : view
+  if (app.view === 'panel') app.sky = false
   redraw()
 }

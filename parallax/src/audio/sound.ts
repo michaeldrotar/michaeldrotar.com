@@ -187,12 +187,14 @@ export class Sound {
   }
 
   /** A bell on the phase's scale. Any integer `degree` works; higher is higher. */
+  /** 0 to 1: quieter while something covers the scene that is playing. */
+  near = 1
   note(degree: number, { vol = 0.5, dur = 1.6, type = 'sine', pan = 0, delay = 0 }: NoteOpts = {}) {
     const scale = SCALES[this.phase]
     const root = MOODS[this.phase].root + (this.bars.at(-1)?.bar.shift ?? 0)
     const n = scale.length
     const d = Math.round(degree)
-    this.tone(root + 12 + 12 * Math.floor(d / n) + scale[((d % n) + n) % n], vol, dur, type, pan, delay)
+    this.tone(root + 12 + 12 * Math.floor(d / n) + scale[((d % n) + n) % n], vol * this.near, dur, type, pan, delay)
   }
   private tone(midi: number, vol: number, dur: number, type: OscillatorType, pan: number, delay: number) {
     const c = this.ctx
@@ -233,7 +235,7 @@ export class Sound {
     const g = c.createGain()
     o.frequency.setValueAtTime(110, c.currentTime)
     o.frequency.exponentialRampToValueAtTime(38, c.currentTime + 0.25)
-    g.gain.setValueAtTime(vol * 0.8, c.currentTime)
+    g.gain.setValueAtTime(vol * 0.8 * this.near, c.currentTime)
     g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.5)
     o.connect(g).connect(this.fx)
     o.start()

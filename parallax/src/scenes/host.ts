@@ -21,6 +21,11 @@ export class Host {
   private fingers = new Map<number, { x: number; y: number }>()
   private ctx: SceneCtx
   free: Rect = { left: 0, top: 0, right: 1, bottom: 1 }
+  /** A dialog is open over the scene. */
+  covered = false
+  private wasAway = false
+  /** Pointers that the scene has been told are down. */
+  private pressed = new Set<number>()
   /** Seconds since the player last touched the scene. */
   idle = 0
 
@@ -31,12 +36,14 @@ export class Host {
       gfx, sound,
       get place() { return host.place },
       get idle() { return host.idle },
+      get away() { return host.away },
       get level() { return host.game.mastery(host.place) },
       get calm() { return host.game.s.settings.calm },
       touch: matchMedia('(pointer: coarse)').matches,
       reward: (sec, x, y, color) => {
         const e = host.game.reward(sec, host.place)
-        if (e <= 0) return
+        // Nothing floats up over the sky.
+        if (e <= 0 || host.overlay) return
         const p = gfx.toScreen(x, y)
         // Gains that come close together count up as one.
         const near = this.floats.find((f) => f.e && f.t < 0.55 && Math.hypot(f.x - p.x, f.y - p.y) < 130)
@@ -53,7 +60,13 @@ export class Host {
     }
   }
 
+  /** The scene goes on without the player. */
+  get away() {
+    return !!this.overlay || this.covered
+  }
+
   say(s: string, x: number, y: number, c: RGB = [1, 0.9, 0.7], size = 14) {
+    if (this.overlay) return
     const p = this.gfx.toScreen(x, y)
     if (this.floats.length > 24) this.floats.shift()
     this.floats.push({ s, x: p.x, y: p.y, t: 0, life: 1.3, c, size })
@@ -90,7 +103,8 @@ export class Host {
   frame(dt: number) {
     dt = Math.min(dt, 0.05)
     this.t += dt
-    this.idle += dt
+    this.idle = this.wasAway && !this.away ? 0 : this.idle + dt
+    this.wasAway = this.away
     const g = this.gfx
     g.resize()
     g.free = this.free
@@ -108,11 +122,15 @@ export class Host {
     g.fadeTo = [0, 0, 0]
     g.vignette = 1
     g.bloom = 0.55
+    if (this.scene) {
+      this.sound.near = this.overlay ? 0.45 : 1
+      this.scene.update(dt)
+      this.sound.near = 1
+    }
     if (this.overlay) {
       this.overlay.update(dt)
       this.overlay.draw(g)
     } else if (this.scene) {
-      this.scene.update(dt)
       this.scene.draw(g)
       const { cam, mid } = g
       g.look(0, 0, 1, 0, 0)
@@ -130,10 +148,18 @@ export class Host {
 
   listen(el: HTMLElement) {
     const send = (e: PointerEvent, type: Pointer['type']) => {
-      this.idle = 0
+      if (!this.overlay) this.idle = 0
       this.ctx.touch = e.pointerType !== 'mouse'
       const target = this.overlay ?? this.scene
+      // The sky opened with a pointer still down: the scene must not hold on to it.
+      if (this.overlay && this.pressed.delete(e.pointerId)) {
+        const w = this.gfx.toWorld(e.clientX, e.clientY)
+        this.scene?.pointer?.({ type: 'cancel', x: w.x, y: w.y, sx: e.clientX, sy: e.clientY, held: false, touch: e.pointerType !== 'mouse', alt: false })
+      }
+      if (!this.overlay) type === 'down' ? this.pressed.add(e.pointerId) : type !== 'move' && this.pressed.delete(e.pointerId)
       if (!target?.pointer) return
+      // Steering by keys: the mouse is for the interface, and for holding and pressing where a phase needs that.
+      if (!this.overlay && this.game.s.settings.keys && e.pointerType === 'mouse' && (this.place < 4 || (type === 'move' && !e.buttons))) return
       const w = this.gfx.toWorld(e.clientX, e.clientY)
       const f = this.fingers.get(e.pointerId)
       target.pointer({ type, x: w.x, y: w.y, sx: e.clientX, sy: e.clientY, held: e.pointerType !== 'mouse' || (e.buttons & 3) > 0, touch: e.pointerType !== 'mouse', alt: e.shiftKey || (e.buttons & 2) > 0 || (!!f && [...this.fingers.keys()][0] !== e.pointerId) })
@@ -168,7 +194,9 @@ export class Host {
   }
 
   key(code: string, down: boolean) {
-    this.idle = 0
+    // Every scene hears WASD as arrows.
+    code = { KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: 'ArrowRight' }[code] ?? code
+    if (!this.overlay) this.idle = 0
     this.sound.unlock()
     // Always let go of a key, even with the sky open over the scene.
     return (!down || !this.overlay) && !!this.scene?.key?.(code, down)

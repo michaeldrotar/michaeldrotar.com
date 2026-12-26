@@ -100,7 +100,8 @@ export const novaScene: SceneFactory = (ctx) => {
     ctx.sound.note(root, { vol, dur: 3.2, pan: pan(s.x) })
     s.kinds.slice(1).forEach((k, i) => ctx.sound.note(root + 2 + 2 * i + (k > 2 ? 1 : 0), { vol: vol * 0.75, dur: 3.4, pan: pan(s.x), delay: 0.07 * (i + 1) }))
     for (let i = 1; i < Math.min(5, s.chain); i++) ctx.sound.note(root + i * 2 + 3, { vol: 0.13, dur: 2.6, pan: -pan(s.x), delay: 0.16 + i * 0.1 })
-    ctx.game.bump('births')
+    ctx.game.bump('feat.births')
+    ctx.game.best('feat.cluster', s.chain)
     if (s.kinds.length > 1 && told < 5) {
       told++
       ctx.say(`${s.kinds.map((k) => ELEMENTS[k].name).join(' and ').toLowerCase()} · ×${MIXED[s.kinds.length]}`, at, s.y + 1.5 + 0.15 * s.mass, c, 13)

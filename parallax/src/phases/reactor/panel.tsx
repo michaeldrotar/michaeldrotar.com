@@ -64,7 +64,7 @@ export function ReactorPanel() {
           const k = swap && picked !== null && i !== picked ? ifSwapped(g, l, picked, i) : 0
           return (
             <g
-              key={i} role="button" tabIndex={0} style={{ '--c': col }}
+              key={i} role="button" tabindex={0} style={{ '--c': col }}
               class={`reactor-seg ${m ? '' : 'empty'} ${picked === i ? 'on' : ''}`}
               aria-label={`Segment ${i + 1}, ${m ? MODS[m].name : 'empty'}`} aria-pressed={picked === i}
               onClick={() => tap(i)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), tap(i))}

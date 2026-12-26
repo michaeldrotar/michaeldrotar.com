@@ -103,7 +103,7 @@ export function SpherePanel() {
             const name = `${k ? KINDS[k].name : 'Empty cell'}, ring ${c.ring}`
             return (
               <g key={i} class={`sphere-cell ${k ? '' : 'sphere-empty'} ${i === pick ? 'sphere-on' : ''} ${reached.includes(i) ? 'sphere-reached' : ''}`} style={{ color: k ? rgbCss(KINDS[k].color) : undefined }}
-                role="button" tabIndex={0} aria-label={name} aria-pressed={i === pick} onClick={() => tap(i)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(i) } }}>
+                role="button" tabindex={0} aria-label={name} aria-pressed={i === pick} onClick={() => tap(i)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(i) } }}>
                 <polygon points={hex(x, y, U * 0.55)} class="sphere-hex" />
                 {heat > 0.04 && <polygon points={hex(x, y, U * 0.47)} class="sphere-heat" style={{ opacity: Math.min(1, heat * 1.15) }} />}
                 {k && <g transform={`translate(${x} ${y}) scale(${change ? 0.7 : 0.95}) translate(0 ${change ? -7 : 0})`}>{SIGN[k]}</g>}

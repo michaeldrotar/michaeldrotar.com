@@ -75,6 +75,7 @@ export const giantScene: SceneFactory = (ctx: SceneCtx) => {
         heart = Math.min(1, heart + (ev.quiet ? 0.08 : 0.2))
         if (ev.quiet) continue
         pending += ev.pay
+        ctx.game.bump('feat.embers')
         const degree = Math.round(e.u * 9)
         const vol = (e.stray ? 0.09 : 0.15) + 0.13 * b.warm
         if (e.voice) ctx.sound.note(degree - 3, { vol: vol * 0.7, dur: 2.6, pan: 0.35 })
@@ -89,6 +90,7 @@ export const giantScene: SceneFactory = (ctx: SceneCtx) => {
         bits.burst(Math.cos(a) * r, Math.sin(a) * r, 8, 0.08, 0.004, [0.5, 0.12, 0.06], 1.2)
         ctx.sound.note(-6, { vol: 0.14, dur: 1.4, type: 'triangle' })
       } else if (ev.type === 'breath') {
+        ctx.game.best('feat.breaths', ev.n)
         if (ev.n === 3 || ev.n === 6 || ev.n % 10 === 0) {
           ctx.say(`${ev.n} whole breaths`, 0, 0, [1, 0.82, 0.62], 16)
           ctx.sound.chime(3, 4, 0.22)

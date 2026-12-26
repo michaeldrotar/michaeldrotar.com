@@ -8,8 +8,9 @@ import { clear, fresh, load, store, unread, useSlot } from './core/save'
 import type { PhaseId } from './core/types'
 import { Gfx } from './gfx/gfx'
 import { Host } from './scenes/host'
-import { app, redraw, show } from './ui/app'
+import { app, redraw } from './ui/app'
 import { direct, toast } from './ui/director'
+import { press } from './ui/keys'
 import { Shell } from './ui/shell'
 import './ui/style.css'
 
@@ -43,11 +44,12 @@ function start() {
   app.host.go(app.place)
   app.host.listen(document.getElementById('view')!)
   addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
     if (e.metaKey || e.ctrlKey || e.altKey) return
-    if (e.code === 'Escape' && app.view) return show(null)
-    if (app.host.key(e.code, true)) e.preventDefault()
+    app.keyed = true
+    if (press(e)) e.preventDefault()
   })
+  // A clicked button lets go of the keyboard, so that the keys keep playing.
+  addEventListener('click', (e) => e.detail > 0 && (e.target as Element).closest?.('button, [role="button"]') && (document.activeElement as HTMLElement | null)?.blur())
   addEventListener('keyup', (e) => app.host.key(e.code, false))
 
   // Only one tab may play, or they would overwrite each other's progress.
@@ -105,9 +107,12 @@ function start() {
   if (app.dev) (window as any).px.step = (dt: number) => { step = dt; frame(performance.now()) }
 
   document.addEventListener('visibilitychange', () => {
-    sound.suspend(document.hidden)
+    sound.suspend(document.hidden || !document.hasFocus())
     if (document.hidden) save()
   })
+  // Another window or app in front: the game may still be in sight, but it should not be heard.
+  addEventListener('blur', () => sound.suspend(true))
+  addEventListener('focus', () => sound.suspend(document.hidden))
   addEventListener('pagehide', save)
 }
 start()
