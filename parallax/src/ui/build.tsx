@@ -27,8 +27,8 @@ export function Build() {
   return (
     <div class="veil" onClick={() => show(null)}>
       <div class="modal wide" onClick={(e) => e.stopPropagation()}>
-        <header class="tabs"><h2>Double stars</h2><Button kind="quiet" label="Close" onClick={() => show(null)}><I.Close /></Button></header>
-        <p class="note">Choose one bonus per star. Switch at any time.</p>
+        <header class="tabs"><h2>Star powers</h2><Button kind="quiet" label="Close" onClick={() => show(null)}><I.Close /></Button></header>
+        <p class="note">Choose one power per star. Switch at any time.</p>
         {[...all].reverse().map(row)}
       </div>
     </div>

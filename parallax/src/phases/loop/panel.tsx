@@ -3,7 +3,7 @@ import { mult, num } from '../../core/format'
 import { rgbCss } from '../../gfx/gfx'
 import { app, redraw, useLive } from '../../ui/app'
 import { Button, Section, Stat } from '../../ui/kit'
-import { BEATS, BEAT_IDS, known, levelCost, loopEngine, play, slots, why, type Beat, type LoopState } from './engine'
+import { ballsInPlay, BEATS, BEAT_IDS, known, levelCost, loopEngine, play, slots, why, type Beat, type LoopState } from './engine'
 import './panel.css'
 
 export function LoopPanel() {
@@ -77,7 +77,7 @@ export function LoopPanel() {
           </div>
         </Section>
       ) : (
-        <p class="note">The loop runs clockwise from the arrow. Each number shows what that beat earns. Tap a beat to change it.</p>
+        <p class="note">Each hit plays the next beat, clockwise from the arrow. The numbers show what each beat is worth. Tap a beat to change it.</p>
       )}
       <Section title="Strengthen a beat" aside={`${num(l.tempo)} tempo · ${num(loopEngine.material!.rate(g, l) * g.pace() * 60)} a minute`}>
         <p class="note">Tempo gathers by itself. Spend it to strengthen every beat of one kind.</p>
@@ -100,6 +100,7 @@ export function LoopPanel() {
           )
         })}
       </Section>
+      <Stat label="Balls in play" value={`${ballsInPlay(g)}`} hint="More balls mean more hits. New ones join over time" />
       <Stat label="Tempo gain" value={`+${Math.round((Object.values(l.level).reduce((a, b) => a + b, 0) * 0.012) / 0.05 * 100)}%`} hint="Every beat you strengthen adds to this bonus" />
     </>
   )

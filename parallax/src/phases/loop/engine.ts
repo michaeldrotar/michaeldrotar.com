@@ -4,8 +4,9 @@ import type { Engine } from '../../core/types'
 import type { FlagName } from '../../data/stats'
 
 /**
- * The Loop: the rally as a ring of beats. The ball passes every beat in turn;
- * what sits on each beat changes what the rest are worth.
+ * The Loop: the rally as a ring of beats. Every time a ball reaches a paddle it
+ * plays the next beat, and that beat pays. What sits on each beat changes what
+ * the rest are worth.
  */
 export type Beat = 'pulse' | 'quick' | 'split' | 'charge' | 'hush' | 'echo' | 'chord' | 'mirror' | 'prism'
 
@@ -29,6 +30,8 @@ export interface LoopState {
 }
 
 export const slots = (g: Game) => Math.min(16, Math.floor(g.stat('l.slots')))
+/** Balls on the court. More join as time goes by. */
+export const ballsInPlay = (g: Game) => Math.min(7, 1 + Math.round(g.stat('balls')) + Math.floor(g.s.phaseTau / 40000))
 export const known = (g: Game) => BEAT_IDS.filter((b) => !BEATS[b].flag || g.has(BEATS[b].flag!))
 export const levelCost = (l: LoopState, b: Beat) => 60 * 1.85 ** (l.level[b] ?? 0)
 
@@ -123,7 +126,7 @@ export const loopEngine: Engine<LoopState> = {
     while (l.ring.length < n) l.ring.push(null)
   },
   output(g, l) {
-    return (play(g, l).total / 6) ** 0.8 * g.stat('l.tempo')
+    return (play(g, l).total / 6) ** 0.8 * g.stat('l.tempo') * (ballsInPlay(g) / 2)
   },
   bot(g, l) {
     // Level whatever is in use and cheapest, then try to improve one beat.

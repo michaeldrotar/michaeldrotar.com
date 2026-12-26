@@ -8,7 +8,7 @@ const awake = () => app.game.s.phase > 1 || (app.game.s.count.hits ?? 0) >= 2
 export const HOTKEYS: { code: string; key: string; name: string; on: () => boolean; go: () => void }[] = [
   { code: 'KeyE', key: 'E', name: 'Sky', on: () => app.game.conOpen('Lyr') || app.game.s.phase > 1, go: toggleSky },
   { code: 'KeyR', key: 'R', name: 'Panel', on: () => !!PANELS[app.game.s.phase], go: () => { show('panel'); if (app.view === 'panel') focusFirst('.panel .body') } },
-  { code: 'KeyB', key: 'B', name: 'Double stars', on: () => app.game.forks().length > 0, go: () => show('build') },
+  { code: 'KeyP', key: 'P', name: 'Star powers', on: () => app.game.forks().length > 0, go: () => show('build') },
   { code: 'KeyC', key: 'C', name: 'Comets', on: () => app.game.s.comet.n > 0, go: () => show('comet') },
   { code: 'KeyJ', key: 'J', name: 'Journal', on: awake, go: () => show('journal') },
   { code: 'KeyM', key: 'M', name: 'Dream', on: () => app.game.s.cycle > 1, go: () => show('dream') },

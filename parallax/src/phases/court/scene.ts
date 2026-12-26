@@ -1,3 +1,4 @@
+import { num } from '../../core/format'
 import type { Gfx, RGB } from '../../gfx/gfx'
 import { clamp, ease, mix, near, Particles, scale, SPACE, TAU, Trail } from '../../scenes/fx'
 import type { Pointer, SceneFactory } from '../../scenes/scene'
@@ -42,7 +43,11 @@ export const courtScene = ((ctx) => {
   const hand = { u: 0, v: 0, on: false, dirs: new Set<string>(), idle: 99 }
   let keyed = false
   let beat = 0
-  let beatT = 0
+  /** From 0 to 1 as the ring turns on to that beat. */
+  let beatT = 1
+  /** Seconds since the last hit in the Loop, and between hits lately. */
+  let since = 0
+  let gap = 1
   let beatGlow: number[] = []
   let flare = 0
   let level: { total: number; beats: number[] } | null = null
@@ -108,7 +113,21 @@ export const courtScene = ((ctx) => {
           if (ctx.place >= 4) sound.note(5 + (e.rally % 5) + (e.mine ? 0 : 2), { vol: 0.16, pan })
           else if (ctx.place === 1) sound.note((e.mine ? 0 : 3) + Math.min(10, Math.floor(e.rally / 3)), { vol: quiet ? 0.12 : 0.5, pan, dur: 3 })
           else sound.reply(e.mine, Math.min(4, Math.floor(e.rally / 8)), { vol: e.mine ? 0.5 : 0.32, pan })
-          if (e.e > 0) {
+          if (ctx.place === 4 && game.s.phase === 4) {
+            // The hit plays the next beat, and shows what that beat pays.
+            const l = game.engine(4)!.l as LoopState
+            const n = slots(game)
+            level ??= play(game, l)
+            beat = (beat + 1) % n
+            beatT = 0
+            beatGlow[beat] = 1
+            gap += (since - gap) * 0.12
+            since = 0
+            const b = l.ring[beat]
+            const pay = game.rate() * game.pace() * gap * ((level.beats[beat] ?? 0) * n / Math.max(1e-9, level.total))
+            if (b && b !== 'hush') sound.note({ pulse: 0, quick: 5, split: 7, charge: 3, echo: 4, chord: 2, mirror: 6, prism: 9, hush: 0 }[b], { vol: 0.09, dur: 1.2, type: b === 'pulse' ? 'triangle' : 'sine' })
+            if (pay > 0) ctx.say(`+${num(pay, game.s.settings.sci)}`, x * 0.93, y * 0.93, mix(b ? BEATS[b].color : c, WHITE, 0.35), 13)
+          } else if (e.e > 0) {
             if (visiting()) {
               // It can play by itself here, but that is not playing.
               if (e.mine && ctx.idle < 10) ctx.reward((15 + Math.min(17, e.rally * 0.35)) * (e.still ? 1.25 : 1), x, y, c)
@@ -158,23 +177,15 @@ export const courtScene = ((ctx) => {
       }
 
       if (ctx.place === 4 && game.s.phase === 4) {
-        // The loop turns in the middle of the court, and can be heard.
-        const l = game.engine(4)!.l as LoopState
-        const n = slots(game)
+        // The loop turns in the middle of the court.
         levelT -= dt
         if (levelT <= 0) {
-          level = play(game, l)
+          level = play(game, game.engine(4)!.l as LoopState)
           levelT = 1
         }
-        beatT += dt * 2.2 * Math.min(2, game.stat('l.tempo') ** 0.5)
-        if (beatT >= 1) {
-          beatT -= 1
-          beat = (beat + 1) % n
-          beatGlow[beat] = 1
-          const b = l.ring[beat]
-          if (b && b !== 'hush') sound.note({ pulse: 0, quick: 5, split: 7, charge: 3, echo: 4, chord: 2, mirror: 6, prism: 9, hush: 0 }[b], { vol: 0.09, dur: 1.2, type: b === 'pulse' ? 'triangle' : 'sine' })
-        }
-        for (let i = 0; i < n; i++) beatGlow[i] = near(beatGlow[i] ?? 0, 0, 3, dt)
+        beatT = near(beatT, 1, 9, dt)
+        since += dt
+        for (let i = 0; i < slots(game); i++) beatGlow[i] = near(beatGlow[i] ?? 0, 0, 3, dt)
       }
     },
 
@@ -305,7 +316,9 @@ export const courtScene = ((ctx) => {
         // From the first darkness the ball fades up out of nothing.
         const from = place === 1 ? clamp(1 - (b.u + 0.1 - seen * 1.2) / 0.8, 0.02, 1) : 1
         const r = 0.0125 + (b.charge > 0 ? 0.003 : 0) + 0.004 * warmth
-        trails.get(b)?.draw(g, r * 0.8, c, 0.4 * fade * from)
+        // While a paddle draws it in, its trail takes on the paddle's colour and shows the curve.
+        const by = b.du < 0 === game.s.crossed ? OTHER : YOU
+        trails.get(b)?.draw(g, r * 0.8, mix(c, by, 0.8 * b.drawn), (0.4 + 0.3 * b.drawn) * fade * from)
         g.disc(X(b.u, b.v), Y(b.u, b.v), r, scale(mix(c, WHITE, 0.5), 1.5), fade * from, 0.1 + 0.04 * warmth, 0.5)
         // One dot for every boosted hit it has left.
         const left = Math.max(b.quick, b.charge, b.lantern, b.prism)
@@ -328,30 +341,6 @@ export const courtScene = ((ctx) => {
         const h = half * clamp(fill)
         if (h > 0.002) g.line(X(u, v - h), Y(u, v - h), X(u, v + h), Y(u, v + h), 0.0075, scale(mix(body, WHITE, 0.35 + flash * 0.5), 1.1 + flash * 1.6), a * p, 0.05, 0.5)
       }
-      const field = (u: number, p: typeof me, c: RGB) => {
-        const way = u < 0 ? 1 : -1
-        const range = sim.fieldRange()
-        for (let i = 0; i < 3; i++) {
-          // Lines of force, closing in on the paddle.
-          const k = 1 - ((g.t * (0.25 + 0.5 * p.field) + i / 3) % 1)
-          const deep = range * 0.8 * k
-          const wide = p.half + 0.05 + 0.1 * k
-          let px = 0
-          let py = 0
-          for (let j = 0; j <= 14; j++) {
-            const t = (j / 14 - 0.5) * Math.PI
-            const w = p.v + Math.sin(t) * wide
-            const d = u + way * Math.cos(t) * deep
-            const x = X(d, w)
-            const y = Y(d, w)
-            if (j && Math.abs(w) < W) g.strip(px, py, x, y, 0.0011, c, (0.1 + 0.55 * p.field) * Math.sin(k * Math.PI), 0.012, 0.3)
-            px = x
-            py = y
-          }
-        }
-      }
-      if (place > 1 && sim.magnetic(true)) field(-FACE, me, mine)
-      if (place > 1 && sim.magnetic(false)) field(FACE, sim.other, theirs)
       pad(-FACE - 0.018, me.v, me.half, mine, awake * (place === 1 ? 0.35 + 0.65 * seen : 1), me.energy, me.flash, me.tired)
       if (sim.lunging > 0) pad(-FACE - 0.018, me.v - me.vel * 0.05, me.half, mine, 0.3, 1, 0, false)
       if (there > 0.01) pad(FACE + 0.018, sim.other.v, sim.other.half, theirs, ease(there), sim.other.energy, sim.other.flash, sim.other.tired)
@@ -395,7 +384,7 @@ export const courtScene = ((ctx) => {
     },
   }
 
-  /** The ring of beats, small and quiet, turning at centre court. */
+  /** The ring of beats, small and quiet, at centre court. Every hit turns it by one. */
   function drawLoop(g: Gfx) {
     if (game.s.phase !== 4 || !level) return
     const l = game.engine(4)!.l as LoopState
@@ -412,7 +401,7 @@ export const courtScene = ((ctx) => {
       const c = b ? BEATS[b].color : ([0.3, 0.32, 0.6] as RGB)
       g.disc(x, y, b ? 0.009 + 0.012 * Math.sqrt(level.beats[i] / top) : 0.004, scale(c, 0.55 + k * 1.6), 0.75, 0.05 + 0.06 * k, 0.3 + k * 0.6)
     }
-    const a = ((beat + beatT) / n) * TAU - Math.PI / 2
+    const a = ((beat - 1 + beatT) / n) * TAU - Math.PI / 2
     g.arc(0, 0, R, 0.0022, a - 0.5, 0.5, [0.8, 0.8, 1], 0.6, 0.02)
   }
 }) satisfies SceneFactory
