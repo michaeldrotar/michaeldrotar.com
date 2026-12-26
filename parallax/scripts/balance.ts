@@ -24,7 +24,7 @@ const MIN = 60
 const HOUR = 3600
 const DAY = 86400
 /** When each phase ends, in real time from the start of the life. The first three leave a person time to look at the sky. */
-const FIRST: Record<number, number> = { 1: 2.5 * MIN, 2: 8 * MIN, 3: 20 * MIN, 4: 3 * DAY, 5: 21 * DAY, 6: 90 * DAY, 7: 180 * DAY, 8: 270 * DAY, 9: 291 * DAY, 10: 365 * DAY }
+const FIRST: Record<number, number> = { 1: 2.5 * MIN, 2: 8 * MIN, 3: 18 * MIN, 4: 3 * DAY, 5: 21 * DAY, 6: 90 * DAY, 7: 180 * DAY, 8: 270 * DAY, 9: 291 * DAY, 10: 365 * DAY }
 const LATER = (k: number): Record<number, number> => ({ 1: 2 * MIN, 2: 6 * MIN, 3: 14 * MIN, 4: 1.5 * DAY * k, 5: 9 * DAY * k, 6: 32 * DAY * k, 7: 62 * DAY * k, 8: 90 * DAY * k, 9: 98 * DAY * k, 10: 120 * DAY * k })
 const LIVES = [
   { end: FIRST, dark: [] as string[], echoes: 0 },

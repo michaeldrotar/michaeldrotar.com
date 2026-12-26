@@ -128,6 +128,8 @@ export const reactorScene: SceneFactory = (ctx) => {
         ctx.sound.note(d - 3, { vol: 0.16, dur: 2.4, pan, delay: 0.02 })
         if (e.twin) ctx.sound.note(d + 2, { vol: 0.32, dur: 2.2, pan: -pan, delay: 0.03 })
         if (e.gold) ctx.sound.chime(d + 2, 4, 0.3)
+        ctx.game.bump('feat.catches')
+        ctx.game.best('feat.catchRow', sim.streak)
         flash = 1
         glow = Math.min(1.4, glow + 0.35)
         marks.push({ a: e.a, t: -0.35, c })

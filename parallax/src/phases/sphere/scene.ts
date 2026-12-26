@@ -47,6 +47,8 @@ export const sphereScene: SceneFactory = (ctx) => {
   let span = 1
   let folded = false
   let streak = 0
+  /** Boards lit since one was last skipped. */
+  let unbroken = 0
   let reach = 3.3
   let flash = 0
   let note = ''
@@ -121,6 +123,9 @@ export const sphereScene: SceneFactory = (ctx) => {
   const finish = () => {
     solvedAt = now
     streak++
+    unbroken++
+    ctx.game.bump('feat.boards')
+    ctx.game.best('feat.boardRow', unbroken)
     // The light runs the whole path once more and plays what it passes.
     span = Math.max(...rays.map((r) => r.start + r.length))
     const stops = [...new Set(rays.filter((r) => r.to >= 0).map((r) => r.start + r.length))].sort((a, b) => a - b)
@@ -206,6 +211,7 @@ export const sphereScene: SceneFactory = (ctx) => {
       keys = false
       if (Math.hypot(p.sx - skip.x, p.sy - skip.y) < 30) {
         if (solvedAt < 0 && now - born > 0.4) {
+          unbroken = 0
           streak = Math.max(0, streak - 3)
           ctx.sound.note(1, { vol: 0.2, dur: 0.8 })
           next(0.8)

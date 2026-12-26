@@ -4,7 +4,7 @@ import type { RGB } from '../gfx/gfx'
 import { rgbCss } from '../gfx/gfx'
 
 /** Press and hold to repeat, for anything a player will want many of. */
-export function Button({ onClick, disabled, children, title, kind = '', repeat, label }: {
+export function Button({ onClick, disabled, children, title, kind = '', repeat, label, on }: {
   onClick: () => void
   disabled?: boolean
   children: ComponentChildren
@@ -12,6 +12,8 @@ export function Button({ onClick, disabled, children, title, kind = '', repeat, 
   kind?: '' | 'main' | 'quiet' | 'warn'
   repeat?: boolean
   label?: string
+  /** For a button that switches something on and off. */
+  on?: boolean
 }) {
   const timer = useRef(0)
   const fn = useRef(onClick)
@@ -30,7 +32,7 @@ export function Button({ onClick, disabled, children, title, kind = '', repeat, 
     timer.current = window.setTimeout(again, wait)
   }
   return (
-    <button type="button" class={`btn ${kind}`} disabled={disabled} title={title} aria-label={label} onClick={onClick} onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}>
+    <button type="button" class={`btn ${kind}`} disabled={disabled} title={title} aria-label={label} aria-pressed={on} onClick={onClick} onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}>
       {children}
     </button>
   )

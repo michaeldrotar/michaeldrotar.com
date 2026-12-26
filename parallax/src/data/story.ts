@@ -49,7 +49,7 @@ tell(1, 1, 3, [
   [0.35, 'It sends the ball a little ahead of you. Right where you meant to go.'],
   [0.55, 'For a moment you forget which end is yours.'],
   [0.75, 'If you both keep this up, does it ever have to stop?'],
-  [0.92, 'Your hands know the way now. You could do this asleep.'],
+  [0.92, 'Your hands are learning the way. One day they may not need you.'],
 ])
 tell(1, 1, 4, [
   [0, 'You let go. The paddle keeps moving.'],

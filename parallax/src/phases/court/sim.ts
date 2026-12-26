@@ -22,13 +22,17 @@ export interface Ball {
 }
 export interface Mote { kind: MoteKind; u: number; v: number; age: number; life: number }
 export interface Spark { u: number; v: number; du: number; dv: number; age: number; life: number }
-export interface Paddle { v: number; vel: number; half: number; energy: number; tired: boolean; flash: number }
+export interface Paddle {
+  v: number; vel: number; half: number; energy: number; tired: boolean; flash: number
+  /** 0 to 1: how hard its field is pulling a ball in. */
+  field: number
+}
 
 export type CourtEvent =
   | { type: 'hit'; mine: boolean; u: number; v: number; e: number; still: boolean; rally: number; ball: Ball }
   | { type: 'miss'; u: number; v: number; last: boolean }
   | { type: 'score'; u: number; v: number; e: number }
-  | { type: 'mote'; kind: MoteKind; u: number; v: number }
+  | { type: 'mote'; kind: MoteKind; u: number; v: number; ball: Ball }
   | { type: 'spark'; u: number; v: number; chain: number }
   | { type: 'wall'; u: number; v: number }
   | { type: 'lunge'; v: number }
@@ -37,8 +41,8 @@ export type CourtEvent =
 const MOTES: [MoteKind, FlagName][] = [['quicken', 'motes'], ['split', 'split'], ['charge', 'charge'], ['lantern', 'lantern'], ['prism', 'prism']]
 
 export class CourtSim {
-  me: Paddle = { v: 0, vel: 0, half: 0.1, energy: 1, tired: false, flash: 0 }
-  other: Paddle = { v: 0, vel: 0, half: 0.12, energy: 1, tired: false, flash: 0 }
+  me: Paddle = { v: 0, vel: 0, half: 0.1, energy: 1, tired: false, flash: 0, field: 0 }
+  other: Paddle = { v: 0, vel: 0, half: 0.12, energy: 1, tired: false, flash: 0, field: 0 }
   balls: Ball[] = []
   motes: Mote[] = []
   sparks: Spark[] = []
@@ -75,6 +79,13 @@ export class CourtSim {
   phase: PhaseId = 1
   /** In the Loop, and in lives that remember, nobody needs to steer. */
   auto = false
+  /** The player is looking at something else and cannot steer. Balls may still find the paddle, and those that do not cost nothing. */
+  away = false
+  private wasAway = false
+  /** The rally as the player left it. */
+  private left = 0
+  /** Balls that were already on their way when the player looked back. */
+  private excused = new Set<Ball>()
 
   /** How far a rested paddle can go before it tires. */
   private reach() { return 0.36 * this.g.stat('stamina') }
@@ -156,15 +167,22 @@ export class CourtSim {
   private step(dt: number) {
     const g = this.g
     this.t += dt
-    this.me.half = 0.085 * g.stat('size') * (this.phase === 1 ? 1.3 : 1)
-    this.other.half = 0.1 * g.stat('otherSize')
+    this.me.half = 0.095 * g.stat('size') * (this.phase === 1 ? 1.3 : 1)
+    this.other.half = 0.09 * g.stat('otherSize')
     this.me.flash *= Math.exp(-dt * 4)
     this.other.flash *= Math.exp(-dt * 4)
+    this.me.field *= Math.exp(-dt * 6)
+    this.other.field *= Math.exp(-dt * 6)
+    if (this.away !== this.wasAway) {
+      this.wasAway = this.away
+      if (this.away) this.left = this.rally
+      else this.excused = new Set(this.balls.filter((b) => b.du < 0))
+    }
     this.movePaddle(dt)
     this.moveOther(dt)
 
     const main = this.balls.filter((b) => b.life === Infinity).length
-    const want = this.phase >= 4 ? Math.min(6, 2 + Math.floor(g.s.phaseTau / 40000)) : Math.round(g.stat('balls'))
+    const want = this.phase >= 4 ? Math.min(7, 1 + Math.round(g.stat('balls')) + Math.floor(g.s.phaseTau / 40000)) : Math.round(g.stat('balls'))
     if (main < want) {
       this.serveIn -= dt * (main ? 0.4 : 1)
       if (this.serveIn <= 0) {
@@ -290,6 +308,7 @@ export class CourtSim {
       b.du /= l
       b.dv /= l
     }
+    this.attract(b, dt)
     const aim = this.cruise() * (b.quick > 0 ? 1.4 : 1) * (b.lantern > 0 ? 0.72 : 1)
     b.speed += (aim - b.speed) * (1 - Math.exp(-dt * 2))
     b.u += b.du * b.speed * dt
@@ -325,6 +344,37 @@ export class CourtSim {
       else if (b.u > 1.12) this.lose(b, false)
       else if (b.u < 1.02 && Math.abs(b.v - this.other.v) <= this.other.half + 0.022) this.strike(b, false)
     }
+  }
+
+  /** Whether a paddle has a field. Once they play by themselves, both do. */
+  magnetic(mine: boolean) {
+    return this.phase >= 4 || (this.phase > 1 && mine && this.g.has('magnet'))
+  }
+  /** How far out a field takes hold. */
+  fieldRange() {
+    return 0.45 * Math.sqrt(this.g.stat('magnet'))
+  }
+  /** A field bends the last stretch of a ball's path towards the paddle. */
+  private attract(b: Ball, dt: number) {
+    const mine = b.du < 0
+    if (!this.magnetic(mine)) return
+    const p = mine ? this.me : this.other
+    const range = this.fieldRange()
+    const away = FACE - Math.abs(b.u)
+    const off = p.v - b.v
+    if (b.u * b.du < 0 || away < 0 || away > range || Math.abs(off) < p.half * 0.6) return
+    const near = 1 - away / range
+    b.dv += Math.sign(off) * 3 * this.g.stat('magnet') * near * dt
+    const l = Math.hypot(b.du, b.dv)
+    b.du /= l
+    b.dv /= l
+    p.field = Math.max(p.field, near)
+  }
+
+  /** What a ball's motes multiply its next hit by. */
+  boost(b: Ball) {
+    const p = this.g.stat('motePow')
+    return (b.charge > 0 ? 1 + 1.5 * p : 1) * (b.lantern > 0 ? 1 + p : 1) * (b.prism > 0 ? 1 + 2 * p : 1) * (b.quick > 0 ? 1 + 0.3 * p : 1)
   }
 
   private strike(b: Ball, mine: boolean) {
@@ -366,12 +416,10 @@ export class CourtSim {
     if (share > 0) {
       e = g.stat('hit') * share * (b.speed / 0.6) * this.rallyBonus()
       if (still) e *= g.stat('clean')
-      if (b.charge > 0) e *= 1 + 1.5 * g.stat('motePow')
-      if (b.lantern > 0) e *= 1 + g.stat('motePow')
-      if (b.prism > 0) e *= 1 + 2 * g.stat('motePow')
-      if (b.quick > 0) e *= 1 + 0.3 * g.stat('motePow')
+      e *= this.boost(b)
     }
     for (const k of ['quick', 'charge', 'lantern', 'prism'] as const) if (b[k] > 0) b[k]--
+    this.excused.delete(b)
     if (mine) {
       g.bump('hits')
       if (still) g.bump('still')
@@ -389,6 +437,10 @@ export class CourtSim {
     const g = this.g
     const spare = b.life !== Infinity || this.balls.filter((x) => x.life > 0).length > 1
     b.life = 0
+    if (mine && !this.auto && this.phase < 4 && (this.away || this.excused.has(b))) {
+      if (!spare) this.rally = Math.min(this.rally, this.left)
+      return void this.events.push({ type: 'miss', u: b.u, v: b.v, last: false })
+    }
     if (mine) {
       // A split ball that gets away costs nothing.
       if (this.phase === 2 && !spare) {
@@ -416,7 +468,16 @@ export class CourtSim {
     if (this.moteIn > 0 || this.motes.length >= 3) return
     this.moteIn = 6
     const kinds = MOTES.filter(([, f]) => g.has(f))
-    this.motes.push({ kind: kinds[Math.floor(this.rnd() * kinds.length)][0], u: (this.rnd() - 0.5) * 1.1, v: (this.rnd() - 0.5) * 0.9, age: 0, life: 22 })
+    const kind = kinds[Math.floor(this.rnd() * kinds.length)][0]
+    let u = 0
+    let v = 0
+    // Not on top of another one.
+    for (let i = 0; i < 6; i++) {
+      u = (this.rnd() - 0.5) * 1.1
+      v = (this.rnd() - 0.5) * 0.9
+      if (!this.motes.some((m) => Math.hypot(m.u - u, m.v - v) < 0.22)) break
+    }
+    this.motes.push({ kind, u, v, age: 0, life: 22 })
   }
 
   private takeMote(m: Mote, b: Ball) {
@@ -428,7 +489,7 @@ export class CourtSim {
     if (m.kind === 'prism') b.prism = 4
     if (m.kind === 'split') this.balls.push({ ...b, dv: -b.dv || 0.3, life: 25 * this.g.stat('motePow') })
     this.g.bump('motes')
-    this.events.push({ type: 'mote', kind: m.kind, u: m.u, v: m.v })
+    this.events.push({ type: 'mote', kind: m.kind, u: m.u, v: m.v, ball: b })
   }
 
   private spawnSparks(dt: number) {

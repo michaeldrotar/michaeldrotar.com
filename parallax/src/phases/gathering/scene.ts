@@ -115,6 +115,8 @@ class Gathering implements Scene {
       const c = HUES[Math.min(9, e.size)]
       const r = radius(e.size)
       ctx.reward(e.sec, e.x, e.y - r * 0.4, mix(c, [1, 0.95, 0.85], 0.45))
+      ctx.game.bump('feat.merges')
+      ctx.game.best('feat.mergeRow', e.chain + 1)
       const pan = e.x / 130
       const deg = 1 + e.size + e.chain * 2
       sound.note(deg, { vol: 0.24 + e.size * 0.025, dur: 1.2 + e.size * 0.18, pan })

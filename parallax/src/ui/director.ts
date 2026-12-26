@@ -1,4 +1,5 @@
 import { DARK_STARS } from '../data/constellations'
+import { FEAT } from '../data/feats'
 import { FIRSTS } from '../data/firsts'
 import { ASIDES, FALLING, STORY } from '../data/story'
 import { describe, parse } from '../core/effects'
@@ -55,6 +56,10 @@ function subscribe() {
       const f = FIRSTS.find((x) => x.id === e.id)!
       // The opening minutes are for silence.
       if (g.s.phase > 1 && !app.toast) toast(f.name, `${f.text}. All energy +2%`)
+    }
+    if (e.type === 'feat') {
+      app.sound.chime(5, 5, 0.4)
+      toast(e.text, `Feat · +${FEAT * 100}% energy for this phase`)
     }
     if (e.type === 'phase') arrive(e.to)
     if (e.type === 'swallow') {

@@ -58,7 +58,8 @@ export const holeScene: SceneFactory = (ctx: SceneCtx) => {
       ctx.reward(sec, l.x, l.y, l.group.gold ? GOLD : mix(PALE, GOLD, clamp(c / 14)))
       ctx.sound.note(4 + Math.min(c, 16), { vol: 0.26 + 0.012 * Math.min(c, 14), dur: 1.9, pan: pan(l.x) })
       sparks.burst(l.x, l.y, ctx.calm ? 3 : 7, 0.9, 0.022, l.group.gold ? GOLD : PALE, 0.9)
-      ctx.game.best('holeChain', c)
+      ctx.game.bump('feat.lights')
+      ctx.game.best('feat.throwLights', c)
     },
     whole(g, b, sec) {
       ctx.reward(sec, b.x, b.y - 0.35, GOLD)
@@ -125,7 +126,6 @@ export const holeScene: SceneFactory = (ctx: SceneCtx) => {
     if (v > MIN_SPEED) {
       const n = Math.max(1, Math.min(6, Math.floor(own(ctx.game, 'h.photon'))))
       field.launch(seat, aim.dx, aim.dy, n)
-      ctx.game.bump('throws')
       ctx.sound.note(2, { vol: 0.2 + 0.05 * v, dur: 1.1, type: 'triangle', pan: pan(Math.cos(seat) * OUTER) })
       bead = 1
     }

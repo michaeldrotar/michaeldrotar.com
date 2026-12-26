@@ -49,7 +49,7 @@ export interface Save {
   bond: Partial<Record<PhaseId, number>>
   filaments: [string, string][]
   keep: string[]
-  settings: { sound: number; music: number; sci: boolean; calm: boolean; quality: number }
+  settings: { sound: number; music: number; sci: boolean; calm: boolean; quality: number; keys: boolean }
 }
 
 export const fresh = (now = Date.now()): Save => ({
@@ -59,7 +59,7 @@ export const fresh = (now = Date.now()): Save => ({
   swallowed: [], mass: 1,
   echoes: 0, echoTotal: 0, dark: [], shadow: 0, crossed: false, reflected: [], tideHold: { level: 0, until: 0, ready: 0 },
   ascendant: [], hours: 0, companion: 0, bond: {}, filaments: [], keep: [],
-  settings: { sound: 0.7, music: 0.5, sci: false, calm: false, quality: 1 },
+  settings: { sound: 0.7, music: 0.5, sci: false, calm: false, quality: 1, keys: false },
 })
 
 /** Set when the last save could not be read and was put aside. */

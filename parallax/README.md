@@ -15,6 +15,10 @@ npm run dev    # http://localhost:5291/parallax and /parallax/play
 
 Add `?dev` to the game's address for a bar that jumps between phases, or go straight to one: [`/parallax/play?dev&phase=7&at=0.6`](http://localhost:5291/parallax/play?dev&phase=7&at=0.6) is the seventh phase, 60% of the way through. Previews keep their own save.
 
+## Controls
+
+Mouse, touch and keyboard can each do everything. Arrow keys or WASD play the scene, move between stars, and move between the controls of a panel; Enter or Space presses. `E` opens the sky, `R` the build panel and `H` the guide, which lists the rest. Settings can stop the mouse from steering the paddle.
+
 ## Phases
 
 | | Phase | Begins | The player's part |
@@ -22,7 +26,7 @@ Add `?dev` to the game's address for a bar that jumps between phases, or go stra
 | 1 | The Dark | at once | Meet the ball |
 | 2 | The Court | 2 minutes | Reach the ball, tire, recover, score, find the first motes |
 | 3 | The Rally | 10 minutes | Keep the ball going together, through motes |
-| 4 | The Loop | 30 minutes | Arrange beats into a loop, bend the balls with gravity |
+| 4 | The Loop | 20 minutes | Arrange beats into a loop, bend the balls with gravity |
 | 5 | The Reactor | 3 days | Build a ring of segments and set its drive |
 | 6 | The Gathering | 3 weeks | Grow matter by kind, time each collapse |
 | 7 | The Sphere | 3 months | Lay out panels, steer light with mirrors |
@@ -36,7 +40,9 @@ Then the player falls in and wakes in the dark, with echoes to spend on dark sta
 
 Energy per second is the phase's base price × the energy stat × the output of the phase's engine. Playing pays in seconds of progress, so an hour of good play is worth about a day away in every phase.
 
-Prices are generated. `npm run balance` has a reference player live through five lives on the schedule in [`scripts/balance.ts`](scripts/balance.ts), and prices each star at what the player holds when it is due. Run it after changing stars or engines, then check it with `npm run pacing`, which plays the game as four kinds of people. `npm run pacing -- opening` does the same for the half hour at the paddle.
+Prices are generated. `npm run balance` has a reference player live through five lives on the schedule in [`scripts/balance.ts`](scripts/balance.ts), and prices each star at what the player holds when it is due. Run it after changing stars or engines, then check it with `npm run pacing`, which plays the game as four kinds of people. `npm run pacing -- opening` does the same for the time at the paddle.
+
+Feats, in [`src/data/feats.ts`](src/data/feats.ts), are goals for playing by hand. Each adds 10% to all energy in its own phase only. Double stars let the player choose between two bonuses, and each side of it stays useful in later phases.
 
 ## Code
 

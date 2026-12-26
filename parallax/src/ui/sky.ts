@@ -1,5 +1,6 @@
 import { CONSTELLATIONS, DARK_STARS } from '../data/constellations'
 import { SKY, type Game } from '../core/game'
+import { ABOUT } from '../data/guide'
 import type { Gfx, RGB } from '../gfx/gfx'
 import type { Pointer } from '../scenes/scene'
 import { clamp, ease, mix, near, Particles, scale, SPACE, starColor, TAU } from '../scenes/fx'
@@ -28,9 +29,25 @@ export class SkyMap {
   private first = true
   private g: Gfx | null = null
   /** Room taken by the card at the bottom or side. */
-  inset = { right: 0, bottom: 0 }
+  inset = { left: 0, right: 0, bottom: 0 }
+  /** The star under the mouse. */
+  hover: { pick: Pick; sx: number; sy: number } | null = null
+  onHover: () => void = () => {}
+  /** Pointers at the edge of the sheet, each towards a star that is ready. */
+  private marks: { x: number; y: number; con: string }[] = []
+  private ready: string[] = []
+  private counted = -1
 
   constructor(private game: Game) {}
+
+  /** The middle of the open sky, on screen. */
+  private get mid() {
+    const g = this.g
+    return { x: ((g?.w ?? innerWidth) + this.inset.left - this.inset.right) / 2, y: ((g?.h ?? innerHeight) - this.inset.bottom) / 2 }
+  }
+  private get room() {
+    return innerWidth - this.inset.left - this.inset.right
+  }
 
   private pos(p: Pick): { x: number; y: number } | null {
     if (p.kind === 'star') return SKY[p.con].stars[p.i]
@@ -69,14 +86,14 @@ export class SkyMap {
     const pts: { x: number; y: number }[] = []
     for (const c of CONSTELLATIONS) SKY[c.id].stars.forEach((s, i) => g.starState(c.id, i) === 'open' && pts.push(s))
     const gate = g.gate()
-    if (gate && g.s.phase > 1) pts.push(SKY[gate.id])
+    if (gate?.ready && g.s.phase > 1) pts.push(SKY[gate.id])
     if (!pts.length) for (const c of CONSTELLATIONS) if (g.rank(`${c.id}.0`)) pts.push(SKY[c.id])
     if (!pts.length) pts.push({ x: 0, y: 0 })
     const x0 = Math.min(...pts.map((p) => p.x))
     const x1 = Math.max(...pts.map((p) => p.x))
     const y0 = Math.min(...pts.map((p) => p.y))
     const y1 = Math.max(...pts.map((p) => p.y))
-    const w = innerWidth - this.inset.right
+    const w = this.room
     const h = innerHeight - Math.min(200, innerHeight * 0.3)
     this.goal = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clamp(Math.min(w / (x1 - x0 + 7), h / (y1 - y0 + 6)), 12, 46) }
     this.z = this.goal.z! * 0.8
@@ -91,6 +108,38 @@ export class SkyMap {
       if (q) this.goal = { ...q, z: Math.max(this.z, 24) }
     }
     this.onPick(p)
+  }
+
+  /** Move the selection to the nearest star that way. */
+  step(dx: number, dy: number) {
+    const at = (this.picked && this.pos(this.picked)) ?? { x: this.x, y: this.y }
+    let best: Node | null = null
+    let low = Infinity
+    for (const n of this.nodes()) {
+      const x = n.x - at.x
+      const y = n.y - at.y
+      const far = Math.hypot(x, y)
+      if (far < 0.01) continue
+      const along = x * dx + y * dy
+      // With nothing selected, start from whatever is nearest.
+      if (this.picked && along < far * 0.3) continue
+      const cost = this.picked ? along + 2.2 * Math.abs(x * dy - y * dx) : far
+      if (cost < low) {
+        low = cost
+        best = n
+      }
+    }
+    if (best) this.select(best.pick, true)
+  }
+
+  /** Fly to a constellation, and choose what can be done there. */
+  look(con: string) {
+    const c = SKY[con]
+    const g = this.game
+    const all = c.stars.map((_, i) => i)
+    const i = all.filter((i) => g.canBuy(`${con}.${i}`)).sort((a, b) => g.cost(`${con}.${a}`) - g.cost(`${con}.${b}`))[0] ?? all.find((i) => g.starState(con, i) === 'open') ?? 0
+    this.select({ kind: 'star', con, i })
+    this.goal = { x: c.x, y: c.y, z: clamp(Math.min(this.room, innerHeight - this.inset.bottom - 160) / (c.r * 2 + 3), 14, 40) }
   }
 
   /** Step through whatever can be afforded. */
@@ -114,7 +163,7 @@ export class SkyMap {
   finish(con: string) {
     this.flash.set(con, 0)
     const c = SKY[con]
-    this.goal = { x: c.x, y: c.y, z: clamp(Math.min(innerWidth - this.inset.right, innerHeight - 240) / (c.r * 2.5), 10, 40) }
+    this.goal = { x: c.x, y: c.y, z: clamp(Math.min(this.room, innerHeight - 240) / (c.r * 2.5), 10, 40) }
     for (const s of c.stars) this.bursts.burst(s.x, s.y, 16, 2.6, 0.05, GOLD, 2.4)
   }
 
@@ -126,7 +175,7 @@ export class SkyMap {
       this.x = near(this.x, this.goal.x, 4, dt)
       this.y = near(this.y, this.goal.y, 4, dt)
       if (this.goal.z) this.z = near(this.z, this.goal.z, 4, dt)
-      if (Math.hypot(this.x - this.goal.x, this.y - this.goal.y) * this.z < 0.5) this.goal = null
+      if (Math.hypot(this.x - this.goal.x, this.y - this.goal.y) * this.z < 0.5 && Math.abs((this.goal.z ?? this.z) / this.z - 1) < 0.005) this.goal = null
     } else if (!this.drag) {
       this.x += this.vx * dt
       this.y += this.vy * dt
@@ -141,14 +190,14 @@ export class SkyMap {
     this.g = g
     const game = this.game
     const s = game.s
-    const w = g.w - this.inset.right
-    g.look(this.x * 0.25, this.y * 0.25, this.z, w / 2, (g.h - this.inset.bottom) / 2)
+    const mid = this.mid
+    g.look(this.x * 0.25, this.y * 0.25, this.z, mid.x, mid.y)
     const shown = clamp((game.starCount + s.phase * 4) / 60, 0.05, 1)
     g.shade(SPACE, [[0.13, 0.16, 0.42, 0.75 * shown], [0.25 + shown]])
-    g.look(this.x, this.y, this.z, w / 2, (g.h - this.inset.bottom) / 2)
+    g.look(this.x, this.y, this.z, mid.x, mid.y)
     g.bloom = 0.65
     const px = 1 / this.z
-    const inView = (x: number, y: number, r: number) => Math.abs(x - this.x) < w / 2 / this.z + r && Math.abs(y - this.y) < g.h / 2 / this.z + r
+    const inView = (x: number, y: number, r: number) => Math.abs(x - this.x) < Math.max(mid.x, g.w - mid.x) / this.z + r && Math.abs(y - this.y) < Math.max(mid.y, g.h - mid.y) / this.z + r
 
     // Threads of dark matter.
     for (const [a, b] of s.filaments) {
@@ -225,6 +274,11 @@ export class SkyMap {
         }
         if (sel) this.select_(g, st.x, st.y, size + 11 * px, px)
       })
+      if (!whole && !gone && this.z > 13) {
+        // Until it has a name, say what it is for.
+        const seen = sky.stars.filter((_, i) => states[i])
+        g.text(ABOUT[c.id], (Math.min(...seen.map((q) => q.x)) + Math.max(...seen.map((q) => q.x))) / 2, Math.max(...seen.map((q) => q.y)) + 26 * px, 13, LINE, 0.6)
+      }
       if ((whole || gone) && this.z > 6) {
         const low = Math.max(...sky.stars.map((q) => q.y))
         const k = flash === undefined ? 0 : ease(clamp(flash)) * clamp(5 - flash)
@@ -266,6 +320,45 @@ export class SkyMap {
         if (this.picked?.kind === 'dark' && this.picked.id === d.id) this.select_(g, p.x, p.y, r * 1.9, px)
       }
     this.bursts.draw(g)
+    this.edge(g, px)
+  }
+
+  /** Point to stars that are ready but out of view. */
+  private edge(g: Gfx, px: number) {
+    if (g.t - this.counted > 0.4 || g.t < this.counted) {
+      this.counted = g.t
+      this.ready = this.game.affordable()
+    }
+    const mid = this.mid
+    const x0 = this.inset.left + 26
+    const x1 = g.w - this.inset.right - 26
+    const y0 = 92
+    const y1 = g.h - this.inset.bottom - 96
+    const near = new Map<string, { x: number; y: number; d: number }>()
+    const seen = new Set<string>()
+    for (const id of this.ready) {
+      const [con, i] = id.split('.')
+      const p = g.toScreen(SKY[con].stars[+i].x, SKY[con].stars[+i].y)
+      if (p.x > x0 - 20 && p.x < x1 + 20 && p.y > y0 - 30 && p.y < y1 + 60) {
+        seen.add(con)
+        continue
+      }
+      const d = Math.hypot(p.x - mid.x, p.y - mid.y)
+      if (d < (near.get(con)?.d ?? Infinity)) near.set(con, { ...p, d })
+    }
+    this.marks = []
+    for (const [con, p] of near) {
+      if (seen.has(con)) continue
+      const a = Math.atan2(p.y - mid.y, p.x - mid.x)
+      const k = Math.min((Math.cos(a) > 0 ? x1 - mid.x : mid.x - x0) / Math.max(1e-3, Math.abs(Math.cos(a))), (Math.sin(a) > 0 ? y1 - mid.y : mid.y - y0) / Math.max(1e-3, Math.abs(Math.sin(a))))
+      const m = { x: mid.x + Math.cos(a) * k, y: mid.y + Math.sin(a) * k, con }
+      if (this.marks.some((o) => Math.hypot(o.x - m.x, o.y - m.y) < 26)) continue
+      this.marks.push(m)
+      const x = this.x + (m.x - mid.x) * px
+      const y = this.y + (m.y - mid.y) * px
+      const beat = 0.75 + 0.25 * Math.sin(g.t * 2.6)
+      g.poly(x, y, 8 * px, 3, a, GOLD, 0.95 * beat, 0, 12 * px, 0.5)
+    }
   }
 
   private select_(g: Gfx, x: number, y: number, r: number, px: number) {
@@ -282,11 +375,15 @@ export class SkyMap {
     if (!g) return
     this.goal = null
     const z = clamp(this.z * k, 3.2, 64)
-    const mx = sx - (g.w - this.inset.right) / 2
-    const my = sy - (g.h - this.inset.bottom) / 2
+    const mx = sx - this.mid.x
+    const my = sy - this.mid.y
     this.x += mx / this.z - mx / z
     this.y += my / this.z - my / z
     this.z = z
+  }
+  /** Closer or further, about the middle. */
+  nearer(k: number) {
+    this.goal = { x: this.goal?.x ?? this.x, y: this.goal?.y ?? this.y, z: clamp((this.goal?.z ?? this.z) * k, 3.2, 64) }
   }
   wheel(d: number, x: number, y: number) {
     this.zoom(Math.exp(-clamp(d, -120, 120) * 0.0022), x, y)
@@ -296,7 +393,31 @@ export class SkyMap {
     if (this.drag) this.drag.moved = 99
   }
 
+  /** Whatever can be tapped at this place on screen. */
+  private at(sx: number, sy: number, reach: number): Pick | null {
+    let best: Node | null = null
+    for (const n of this.g ? this.nodes() : []) {
+      const q = this.g!.toScreen(n.x, n.y)
+      const d = Math.hypot(q.x - sx, q.y - sy)
+      if (d < reach) {
+        reach = d
+        best = n
+      }
+    }
+    return best?.pick ?? null
+  }
+
   pointer(p: Pointer) {
+    if (p.type === 'move' && !this.drag && !p.touch) {
+      const pick = this.at(p.sx, p.sy, 18)
+      if (pick || this.hover) {
+        this.hover = pick && { pick, sx: p.sx, sy: p.sy }
+        this.onHover()
+      }
+    } else if (this.hover) {
+      this.hover = null
+      this.onHover()
+    }
     if (p.type === 'down') {
       this.drag = { sx: p.sx, sy: p.sy, moved: 0 }
       this.goal = null
@@ -316,17 +437,10 @@ export class SkyMap {
       const tap = this.drag && this.drag.moved < (p.touch ? 12 : 6)
       this.drag = null
       if (!tap || p.type === 'cancel' || !this.g) return
-      let best: Node | null = null
-      let bd = p.touch ? 34 : 24
-      for (const n of this.nodes()) {
-        const q = this.g.toScreen(n.x, n.y)
-        const d = Math.hypot(q.x - p.sx, q.y - p.sy)
-        if (d < bd) {
-          bd = d
-          best = n
-        }
-      }
-      this.select(best?.pick ?? null)
+      const pick = this.at(p.sx, p.sy, p.touch ? 34 : 24)
+      const mark = this.marks.find((m) => Math.hypot(m.x - p.sx, m.y - p.sy) < 26)
+      if (!pick && mark) this.look(mark.con)
+      else this.select(pick)
     }
   }
 }

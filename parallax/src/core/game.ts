@@ -3,6 +3,7 @@ import { STATS, type DriverName, type FlagName, type StatName } from '../data/st
 import sky from '../data/sky.gen.json'
 import table from '../data/costs.gen.json'
 import { ENGINES } from '../phases/engines'
+import { FEAT, FEATS } from '../data/feats'
 import { FIRSTS } from '../data/firsts'
 import { parse, type Effect } from './effects'
 import { fresh, type Save } from './save'
@@ -47,6 +48,7 @@ export type GameEvent =
   | { type: 'constellation'; id: string }
   | { type: 'phase'; to: PhaseId }
   | { type: 'first'; id: string }
+  | { type: 'feat'; text: string }
   | { type: 'swallow'; id: string }
   | { type: 'reborn'; echoes: number }
   | { type: 'change' }
@@ -166,6 +168,7 @@ export class Game {
     }
     const bump = (k: StatName, m: number) => mul.set(k, (mul.get(k) ?? 1) * m)
     bump('energy', 1 + 0.02 * s.firsts.length)
+    bump('energy', this.featPower())
     if (s.companion && COMPANIONS[s.companion]) {
       const c = COMPANIONS[s.companion]!
       if (c.stat === 'active' || c.stat === 'gift') add.set(c.stat, (add.get(c.stat) ?? 0) + c.per * this.bond(s.companion) * (mul.get('companion') ?? 1))
@@ -459,6 +462,14 @@ export class Game {
     return true
   }
 
+  /** Lit double stars: each lets the player choose between two effects. */
+  forks(): string[] {
+    const out: string[] = []
+    for (const c of CONSTELLATIONS)
+      if (!this.asleep(c.id) && !this.s.swallowed.includes(c.id))
+        c.fx.forEach((f, i) => parse(f).options.length > 1 && this.rank(`${c.id}.${i}`) && out.push(`${c.id}.${i}`))
+    return out
+  }
   choose(id: string, side: number) {
     this.s.choice[id] = side
     this.touch()
@@ -484,7 +495,7 @@ export class Game {
   enter(p: PhaseId) {
     const s = this.s
     // The new phase starts from a full rate, even if the player is across the court.
-    if (p >= 4) s.legacy = this.rate() / (s.crossed ? 0.35 : 1)
+    if (p >= 4) s.legacy = this.rate() / (s.crossed ? 0.35 : 1) / this.featPower()
     s.stars[`gate.${p - 1}`] = 1
     s.phase = p
     s.phaseTau = 0
@@ -573,7 +584,7 @@ export class Game {
       for (const k in s.stars) if (k.startsWith(id + '.')) kept[k] = 1
     Object.assign(next, {
       created: s.created, cycle: s.cycle + 1, allTime: s.allTime, log: s.log, firsts: s.firsts, mastery: s.mastery,
-      comet: s.comet, count: { ...s.count, hits: 0, falls: (s.count.falls ?? 0) + 1 },
+      comet: s.comet, count: { ...Object.fromEntries(Object.entries(s.count).filter(([k]) => !k.startsWith('feat.'))), hits: 0, falls: (s.count.falls ?? 0) + 1 },
       echoes: s.echoes + got, echoTotal: s.echoTotal + got, dark: s.dark, hours: s.hours, bond: s.bond, companion: s.companion,
       keep: s.keep, stars: kept, choice: s.choice, tideHold: s.tideHold, shadow: s.shadow, settings: s.settings,
     } satisfies Partial<Save>)
@@ -760,6 +771,22 @@ export class Game {
     return true
   }
 
+  /** This phase's goals for playing by hand, and how far along each one is. */
+  feats() {
+    return FEATS.filter((f) => f.phase === this.s.phase).map((f) => ({ ...f, have: this.s.count[f.id] ?? 0 }))
+  }
+  featPower() {
+    return 1 + FEAT * this.feats().filter((f) => f.have >= f.goal).length
+  }
+  private reached(key: string, was: number) {
+    if (!key.startsWith('feat.')) return
+    for (const f of this.feats())
+      if (f.id === key && was < f.goal && f.have >= f.goal) {
+        this.touch()
+        this.emit({ type: 'feat', text: f.text })
+      }
+  }
+
   checkFirsts() {
     for (const f of FIRSTS)
       if (!this.s.firsts.includes(f.id) && f.done(this)) {
@@ -770,10 +797,15 @@ export class Game {
   }
 
   bump(key: string, n = 1) {
-    this.s.count[key] = (this.s.count[key] ?? 0) + n
+    const was = this.s.count[key] ?? 0
+    this.s.count[key] = was + n
+    this.reached(key, was)
   }
   best(key: string, n: number) {
-    if (n > (this.s.count[key] ?? 0)) this.s.count[key] = n
+    const was = this.s.count[key] ?? 0
+    if (n <= was) return
+    this.s.count[key] = n
+    this.reached(key, was)
   }
 }
 
