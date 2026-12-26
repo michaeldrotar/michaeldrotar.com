@@ -30,23 +30,23 @@ export const CONSTELLATIONS: ConDef[] = [
   c('Lyr', 2, 'gate.1', 0, 'The first thing you hear is a note.', 'energy*1.5', [
     'speed*1.5', 'stamina*1.4', 'hit*1.5', 'speed*1.3', 'recovery*1.4', 'hit*1.6',
   ]),
-  c('Cas', 2, 'gate.1', 0.12, 'A seat to wait in. A light to wait by.', 'energy*1.5', [
-    'hit*1.5', 'ballSpeed*1.2', 'score*2', '!clean', 'hit*1.6',
+  c('Cas', 2, 'gate.1', 0.04, 'A seat to wait in. A light to wait by.', 'energy*1.5', [
+    'hit*1.5', '!motes', 'score*2', '!split', 'hit*1.6',
   ]),
   c('UMi', 2, 'gate.1', 0.2, 'One star holds still. The whole sky turns on it.', 'energy*1.4; control+0.1', [
     'size*1.2', 'control+0.2', '!read', 'control+0.2', 'size*1.2', 'read*1.8', 'control+0.2',
   ]),
   c('Del', 2, 'Lyr', 0.35, 'A small leap clear of the water.', 'energy*1.4; speed*1.25', [
-    'speed*1.25', '!lunge', 'stamina*1.35', 'recovery*1.4', 'lunge*1.5',
+    'speed*1.25', '!lunge', 'stamina*1.35', 'recovery*1.4', '!clean',
   ]),
 
   // The Rally
   c('Gem', 3, 'gate.2', 0, 'Two, facing the same way at last.', 'energy*2; rallyKeep+0.2', [
-    'other*1.25', 'otherSize*1.25', 'otherHit+0.5', 'other*1.25', 'rallyPow*1.15 x2', '!otherAim', 'other*1.3', 'otherSize*1.25',
-    'rallyKeep+0.2', 'otherHit+0.5', 'rallyPow*1.2 x2', 'other*1.4',
+    'otherStamina*1.5', 'other*1.4', 'otherHit+0.5', 'otherSize*1.25', 'rallyPow*1.15 x2', '!otherAim', 'otherStamina*1.6', 'other*1.4',
+    'rallyKeep+0.2', 'otherHit+0.5', 'rallyPow*1.2 x2', 'otherSize*1.25',
   ]),
   c('Cyg', 3, 'gate.2', 0.03, 'It crosses the whole sky without landing.', 'motePow*1.4; energy*1.5', [
-    '!motes', 'moteRate*1.3', '!split', 'motePow*1.25', '!charge', 'moteRate*1.3', '!lantern', 'motePow*1.25 x2', '!prism',
+    '!charge', 'moteRate*1.3', '!lantern', 'motePow*1.25', '!prism', 'moteRate*1.3', 'motePow*1.25', 'moteRate*1.3 x2', 'motePow*1.4',
   ]),
   c('CrB', 3, 'Gem', 0.25, 'A crown for whoever keeps going.', 'energy*2', [
     'rallyCap*2', 'rallyPow*1.2', 'energy*1.3 x2', 'rallyCap*2', 'energy*1.05@rally', 'rallyKeep+0.2', 'rallyCap*2',

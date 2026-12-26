@@ -104,7 +104,7 @@ async function reborn(echoes: number) {
   app.hush = true
   app.line = null
   app.host.leave()
-  app.sound.drone(1)
+  app.sound.play(1)
   app.sound.thud(1)
   redraw()
   await wait(3500)

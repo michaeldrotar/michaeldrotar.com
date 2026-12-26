@@ -32,6 +32,9 @@ export const courtScene = ((ctx) => {
   let seen = clamp((game.s.count.hits ?? 0) / 10)
   let there = ctx.place > 1 ? 1 : 0
   let warmth = 0
+  /** From 0 to 1 as the two scores give way to one count of the rally. */
+  let shared = ctx.place > 2 ? 1 : 0
+  let cheer = 0
   let tall = false
   let flip = 1
   let held = { up: false, down: false }
@@ -69,6 +72,9 @@ export const courtScene = ((ctx) => {
       const w = ctx.place === 3 ? clamp(Math.log10(1 + sim.rally) / 2.4) : ctx.place === 4 ? 0.62 + 0.38 * clamp(sim.chain / 25) : ctx.place === 2 ? 0.12 : 0
       warmth = near(warmth, w, 1.2, dt)
       flare = near(flare, 0, 2.5, dt)
+      cheer = near(cheer, 0, 1.5, dt)
+      shared = near(shared, ctx.place > 2 ? 1 : 0, 0.9, dt)
+      sound.heat = ctx.place === 1 ? 0.1 : ctx.place === 2 ? 0.3 + 0.5 * clamp(sim.rally / 14) : ctx.place === 3 ? 0.4 + 0.6 * clamp(sim.rally / 60) : 0.35 + 0.6 * clamp(sim.chain / 25)
       dust.update(dt)
       for (const r of ripples) r.t += dt
       while (ripples.length && ripples[0].t > 1.2) ripples.shift()
@@ -85,8 +91,9 @@ export const courtScene = ((ctx) => {
             const a = tall ? (toward ? Math.PI / 2 : -Math.PI / 2) : flip > 0 ? toward : toward + Math.PI
             dust.burst(x, y, ctx.place >= 4 ? 5 : e.still ? 26 : 14, 0.5, 0.004, c, 0.9, a - 1.1, 2.2)
           }
-          const deg = ctx.place >= 4 ? 5 + (e.rally % 5) + (e.mine ? 0 : 2) : (e.mine ? 0 : 3) + Math.min(10, Math.floor(e.rally / 3))
-          sound.note(deg, { vol: ctx.place >= 4 ? 0.16 : quiet ? 0.12 : 0.5, pan, dur: ctx.place === 1 ? 3 : 1.6 })
+          if (ctx.place >= 4) sound.note(5 + (e.rally % 5) + (e.mine ? 0 : 2), { vol: 0.16, pan })
+          else if (ctx.place === 1) sound.note((e.mine ? 0 : 3) + Math.min(10, Math.floor(e.rally / 3)), { vol: quiet ? 0.12 : 0.5, pan, dur: 3 })
+          else sound.reply(e.mine, Math.min(4, Math.floor(e.rally / 8)), { vol: e.mine ? 0.5 : 0.32, pan })
           if (e.e > 0) {
             if (visiting()) {
               // It can play by itself here, but that is not playing.
@@ -100,13 +107,13 @@ export const courtScene = ((ctx) => {
           if (e.mine && ctx.place === 3 && [10, 25, 50, 100, 250, 500, 1000].includes(e.rally)) {
             sound.chime(6, 5, 0.4)
             flare = 1.6
-            ctx.say(`${e.rally}`, 0, 0, [1, 0.95, 0.8], 34)
           }
         } else if (e.type === 'wall') {
           ripples.push({ u: e.u, side: Math.sign(e.v), t: 0, c: ctx.place >= 3 ? [0.4, 0.9, 1] : [0.5, 0.6, 0.9] })
           if (ctx.place < 4) sound.note(-3, { vol: 0.16, pan, dur: 0.7 })
         } else if (e.type === 'miss' && e.last && ctx.place > 1) sound.thud(0.28)
         else if (e.type === 'score') {
+          if (ctx.place === 2) cheer = 1
           if (e.e > 0 && !visiting()) {
             ctx.say(`+${short(game.hit(e.e, 9))}`, x * 0.86, y * 0.86, OTHER, 18)
             sound.chime(5, 3, 0.35)
@@ -199,18 +206,26 @@ export const courtScene = ((ctx) => {
           py = y
         }
       }
-      // Centre line, then the scoreboard; in the Rally there is only one number.
+      // Centre line, then the scoreboard; in the Rally there is only one number, with the line broken around it.
       const mid = vis(0) * (place >= 4 ? 0.12 : 0.5)
       for (let i = 0; i < 15; i++) {
         const v = -W + ((i + 0.5) * 2 * W) / 15
+        if (place === 3 && Math.abs(v) < 0.14 * shared) continue
         g.line(X(0, v - 0.016), Y(0, v - 0.016), X(0, v + 0.016), Y(0, v + 0.016), 0.0025, wall, mid)
       }
-      if (place === 2 && there > 0.3) {
-        const sy = tall ? 0 : -W + 0.12
-        g.text(`${game.s.count.scores ?? 0}`, tall ? -W + 0.12 : -0.13 * flip, tall ? 0.09 * flip : sy, 42, wall, 0.5 * there, 'center', 200)
-        g.text(`${game.s.count.misses ?? 0}`, tall ? -W + 0.12 : 0.13 * flip, tall ? -0.09 * flip : sy, 42, wall, 0.5 * there, 'center', 200)
+      if ((place === 2 || place === 3) && there > 0.3 && shared < 0.98) {
+        // On the way into the Rally the two numbers drift together and go out.
+        const apart = 1 - shared
+        const top = (-W + 0.12) * apart
+        const side = 0.13 * apart * flip
+        const a = 0.5 * there * apart
+        g.text(`${game.s.count.won ?? 0}`, tall ? top : -side, tall ? side * 0.7 : top, 42 + 10 * cheer, mix(wall, [1, 0.95, 0.7], cheer), a + 0.4 * cheer * apart, 'center', 200)
+        g.text(`${game.s.count.lost ?? 0}`, tall ? top : side, tall ? -side * 0.7 : top, 42, wall, a, 'center', 200)
       }
-      if (place === 3 && sim.rally > 1) g.text(`${sim.rally}`, 0, 0, 40 + 40 * warmth, mix(wall, [1, 0.95, 0.8], warmth), 0.16 + 0.3 * warmth + flare * 0.3, 'center', 200)
+      if (place === 3 && shared > 0.5) {
+        if (sim.rally > 0) g.text(`${sim.rally}`, 0, 0, 48 + 40 * warmth, mix(wall, [1, 0.95, 0.8], warmth), 0.5 + 0.2 * warmth + flare * 0.3, 'center', 300)
+        g.text(`longest ${game.s.count.bestRally ?? 0}`, 0, tall ? 0.13 : -W + 0.08, 14, wall, 0.5 * shared, 'center', 400)
+      }
 
       if (place === 4) drawLoop(g)
 
@@ -259,6 +274,7 @@ export const courtScene = ((ctx) => {
       }
 
       for (const b of sim.balls) {
+        if (b.wait > 0) g.ring(X(b.u, b.v), Y(b.u, b.v), 0.02 + 0.08 * b.wait, 0.0016, wall, 0.7 * (1 - b.wait))
         const c: RGB = b.prism > 0 ? [0.8 + 0.6 * Math.sin(g.t * 5), 0.8 + 0.6 * Math.sin(g.t * 5 + 2.1), 0.8 + 0.6 * Math.sin(g.t * 5 + 4.2)] : b.charge > 0 ? MOTE.charge : b.lantern > 0 ? MOTE.lantern : b.quick > 0 ? MOTE.quicken : b.life < Infinity ? MOTE.split : place >= 4 ? [0.75, 0.7, 1] : [0.85, 0.9, 1]
         const fade = b.life < Infinity ? clamp(b.life) : 1
         // From the first darkness the ball fades up out of nothing.
@@ -283,7 +299,7 @@ export const courtScene = ((ctx) => {
       }
       pad(-FACE - 0.018, me.v, me.half, mine, awake * (place === 1 ? 0.35 + 0.65 * seen : 1), me.energy, me.flash, me.tired)
       if (sim.lunging > 0) pad(-FACE - 0.018, me.v - me.vel * 0.05, me.half, mine, 0.3, 1, 0, false)
-      if (there > 0.01) pad(FACE + 0.018, sim.other.v, sim.other.half, theirs, ease(there), 1, sim.other.flash, false)
+      if (there > 0.01) pad(FACE + 0.018, sim.other.v, sim.other.half, theirs, ease(there), sim.other.energy, sim.other.flash, sim.other.tired)
       if (sim.target !== null && place > 1 && place < 4 && !keyed && !ctx.touch) {
         const t = clamp(sim.target, -W, W)
         g.line(X(-FACE - 0.055, t - 0.012), Y(-FACE - 0.055, t - 0.012), X(-FACE - 0.055, t + 0.012), Y(-FACE - 0.055, t + 0.012), 0.002, mine, 0.6)

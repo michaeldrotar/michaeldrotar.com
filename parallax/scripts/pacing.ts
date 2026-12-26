@@ -2,6 +2,7 @@
  * Checks the prices by letting different kinds of people play a year.
  *   npm run pacing            four players, first life
  *   npm run pacing -- lives   how long later lives take
+ *   npm run pacing -- opening the half hour at the paddle, before it plays itself
  * Each looks in a few times a day, buys the cheapest star in reach, tends the
  * engine, takes comets, and plays by hand for a while at some level of skill.
  */
@@ -10,6 +11,8 @@ import { DARK_STARS } from '../src/data/constellations'
 import { dreamBot } from '../src/core/bots'
 import { Game } from '../src/core/game'
 import { jump } from '../src/core/jump'
+import { fresh } from '../src/core/save'
+import { CourtBot, CourtSim } from '../src/phases/court/sim'
 
 export interface Player { name: string; visits: number; minutes: number; skill: number }
 export const PLAYERS: Player[] = [
@@ -70,6 +73,49 @@ export function live(g: Game, p: Player, limit = 700, care = 1) {
   return { began, wait, bought, end: (clock - start) / 864e5, fell: g.canFall, energy: g.s.total }
 }
 
+/** The first three phases by hand, with a few seconds lost to every look at the sky. Times are in seconds. */
+export function opening(keen: boolean, seed = 7, look = 6) {
+  const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647)
+  const g = new Game(fresh(0))
+  let clock = 0
+  g.now = () => clock * 1000
+  const sim = new CourtSim(g, rnd)
+  const bot = new CourtBot(sim, 0.6, rnd, keen)
+  const began: Record<number, number> = {}
+  const dt = 1 / 60
+  let mote = 0
+  let figure = 0
+  let looked = 0
+  let lit = 0
+  let wait = 0
+  g.on((e) => {
+    if (e.type === 'phase') began[e.to] = clock
+    if (e.type === 'constellation') figure ||= clock
+  })
+  while (g.s.phase < 4 && clock < 3 * 3600) {
+    clock += dt
+    sim.phase = g.s.phase
+    bot.update(dt)
+    sim.update(dt)
+    for (const e of sim.events) {
+      if ((e.type === 'hit' || e.type === 'score') && e.e) g.hit(e.e, 9)
+      if (e.type === 'mote') mote ||= clock
+    }
+    sim.events.length = 0
+    if (g.s.phase === 1 && (g.s.count.hits ?? 0) >= 10) g.enter(2)
+    if (clock - looked < 15 || !(g.affordable().length || (g.gate()?.ready && g.s.energy >= g.gate()!.cost))) continue
+    clock += look
+    looked = clock
+    if (g.openGate()) continue
+    for (let next; (next = g.affordable().sort((a, b) => g.cost(a) - g.cost(b))[0]); ) {
+      g.buy(next)
+      if (lit) wait = Math.max(wait, clock - lit)
+      lit = clock
+    }
+  }
+  return { began, figure, mote, wait, stars: g.starCount, won: g.s.count.won ?? 0, lost: g.s.count.lost ?? 0, best: g.s.count.bestRally ?? 0 }
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const begin = (dark: string[] = [], echoTotal = 0, cycle = 1) => {
     const g = jump(4, 0.001, 0)
@@ -80,7 +126,14 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     g.touch()
     return g
   }
-  if (process.argv[2] === 'lives') {
+  if (process.argv[2] === 'opening') {
+    const m = (s: number) => (s / 60).toFixed(1)
+    for (const keen of [false, true])
+      for (const seed of [7, 19, 101]) {
+        const r = opening(keen, seed)
+        console.log(`${keen ? 'Reads the ball  ' : 'Follows the ball'}  Court ${m(r.began[2])} min, first mote ${m(r.mote)}, first constellation ${m(r.figure)}, Rally ${m(r.began[3])}, plays itself ${m(r.began[4])}; ${r.stars} stars, longest wait ${m(r.wait)}; points ${r.won}:${r.lost}, best rally ${r.best}`)
+      }
+  } else if (process.argv[2] === 'lives') {
     // With `careless`, the player never touches what later lives add.
     const care = process.argv[3] === 'careless' ? 0 : 1
     let echoes = 0
