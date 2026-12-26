@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest'
+import { opening } from '../scripts/pacing'
+import { Game } from '../src/core/game'
+import { jump } from '../src/core/jump'
+import { fresh } from '../src/core/save'
+import type { PhaseId } from '../src/core/types'
+import { CourtBot, CourtSim, FACE } from '../src/phases/court/sim'
+
+/** Someone who simply follows the ball, for a while. */
+function watch(g: Game, minutes = 20) {
+  let seed = 5
+  const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647)
+  g.s.count = { hits: 100 }
+  const sim = new CourtSim(g, rnd)
+  const bot = new CourtBot(sim, 0, rnd, false)
+  const volleys: number[] = []
+  const serves: { u: number; to: number }[] = []
+  /** How far each shot would land from the middle of the paddle that waits for it. */
+  const shots: number[] = []
+  let last = 0
+  let otherTired = false
+  let missed = 0
+  for (let t = 0; t < minutes * 60; t += 1 / 60) {
+    if (g.s.phase < 4) bot.update(1 / 60)
+    sim.update(1 / 60)
+    if (sim.rally < last) volleys.push(last)
+    last = sim.rally
+    otherTired ||= sim.other.tired
+    for (const e of sim.events) {
+      if (e.type === 'serve') serves.push({ u: sim.balls.at(-1)!.u, to: Math.sign(sim.balls.at(-1)!.du) })
+      if (e.type === 'hit') shots.push(Math.abs(sim.land(e.ball, e.mine ? FACE : -FACE).v - (e.mine ? sim.other : sim.me).v))
+      if (e.type === 'miss' || e.type === 'score') missed++
+    }
+    sim.events.length = 0
+  }
+  const { won = 0, lost = 0, motes = 0 } = g.s.count
+  return { won, lost, motes, missed, serves, shots, otherTired, volley: volleys.reduce((a, b) => a + b, 0) / Math.max(1, volleys.length) }
+}
+const newcomer = () => {
+  const g = new Game(fresh(0))
+  g.s.phase = 2
+  g.touch()
+  return g
+}
+
+describe('the court', () => {
+  it('lets a casual player win more than they lose, but not everything', () => {
+    for (const g of [newcomer(), jump(2, 0.3, 0), jump(2, 0.7, 0)]) {
+      const { won, lost, otherTired } = watch(g)
+      expect(won / (won + lost)).toBeGreaterThan(0.52)
+      expect(lost).toBeGreaterThan(5)
+      expect(otherTired).toBe(true)
+    }
+  })
+
+  it('serves from the middle, to each side in turn', () => {
+    const { serves } = watch(newcomer(), 5)
+    expect(serves.length).toBeGreaterThan(5)
+    serves.forEach((s, i) => {
+      expect(s.u).toBe(0)
+      if (i) expect(s.to).toBe(-serves[i - 1].to)
+    })
+  })
+
+  it('grows from trading points into long volleys', () => {
+    const lengths = [newcomer(), jump(2, 0.95, 0), jump(3, 0.7, 0)].map((g) => watch(g).volley)
+    expect(lengths[0]).toBeLessThan(8)
+    expect(lengths[1]).toBeGreaterThan(lengths[0] * 1.5)
+    expect(lengths[2]).toBeGreaterThan(lengths[1] * 2)
+  })
+
+  it('stops keeping score in the Rally', () => {
+    expect(watch(jump(3, 0, 0), 5)).toMatchObject({ won: 0, lost: 0 })
+  })
+
+  it('has motes to find before the Rally', () => {
+    expect(watch(jump(2, 0.4, 0), 5).motes).toBeGreaterThan(2)
+  })
+
+  it('never settles into a straight line, however good the aim', () => {
+    for (const p of [3, 4] as PhaseId[]) {
+      const { shots } = watch(jump(p, 1, 0), 5)
+      expect(shots.length).toBeGreaterThan(50)
+      expect(shots.filter((d) => d > 0.1).length / shots.length, `phase ${p}`).toBeGreaterThan(0.95)
+    }
+  })
+
+  it('is kept going by the paddles alone from the Loop on', () => {
+    expect(watch(jump(4, 0.1, 0), 10).missed).toBe(0)
+  })
+})
+
+describe('the opening', () => {
+  it('takes a casual player to a constellation in minutes, and to automation in about half an hour', () => {
+    const r = opening(false)
+    expect(r.figure / 60).toBeLessThan(6)
+    expect(r.mote / 60).toBeLessThan(6)
+    expect(r.began[3] / 60).toBeLessThan(14)
+    expect(r.began[4] / 60).toBeGreaterThan(18)
+    expect(r.began[4] / 60).toBeLessThan(35)
+    expect(r.wait / 60).toBeLessThan(3)
+  })
+})

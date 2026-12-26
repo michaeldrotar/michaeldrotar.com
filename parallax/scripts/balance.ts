@@ -1,8 +1,8 @@
 /**
  * Sets every price in the game, by living through it.
  *
- * A reference player plays the real simulation: a bot at the paddle for the
- * first three hours, then the engines with each phase's own upkeep bot, plus
+ * A reference player plays the real simulation: a casual bot at the paddle for
+ * the first half hour, then the engines with each phase's own upkeep bot, plus
  * twenty minutes of play a day, comets and Firsts. Stars are lit on a
  * schedule, and each is priced at what the player holds at that moment. So the
  * schedule below *is* the pacing, and the prices follow from it. Every life
@@ -23,9 +23,9 @@ import { CourtBot, CourtSim } from '../src/phases/court/sim'
 const MIN = 60
 const HOUR = 3600
 const DAY = 86400
-/** When each phase ends, in real time from the start of the life. */
-const FIRST: Record<number, number> = { 1: 2.5 * MIN, 2: 30 * MIN, 3: 3 * HOUR, 4: 3 * DAY, 5: 21 * DAY, 6: 90 * DAY, 7: 180 * DAY, 8: 270 * DAY, 9: 291 * DAY, 10: 365 * DAY }
-const LATER = (k: number): Record<number, number> => ({ 1: 2 * MIN, 2: 15 * MIN, 3: 75 * MIN, 4: 1.5 * DAY * k, 5: 9 * DAY * k, 6: 32 * DAY * k, 7: 62 * DAY * k, 8: 90 * DAY * k, 9: 98 * DAY * k, 10: 120 * DAY * k })
+/** When each phase ends, in real time from the start of the life. The first three leave a person time to look at the sky. */
+const FIRST: Record<number, number> = { 1: 2.5 * MIN, 2: 8 * MIN, 3: 20 * MIN, 4: 3 * DAY, 5: 21 * DAY, 6: 90 * DAY, 7: 180 * DAY, 8: 270 * DAY, 9: 291 * DAY, 10: 365 * DAY }
+const LATER = (k: number): Record<number, number> => ({ 1: 2 * MIN, 2: 6 * MIN, 3: 14 * MIN, 4: 1.5 * DAY * k, 5: 9 * DAY * k, 6: 32 * DAY * k, 7: 62 * DAY * k, 8: 90 * DAY * k, 9: 98 * DAY * k, 10: 120 * DAY * k })
 const LIVES = [
   { end: FIRST, dark: [] as string[], echoes: 0 },
   { end: LATER(1), dark: ['memory', 'far', 'tides', 'ascend'], echoes: 9 },
@@ -82,7 +82,7 @@ LIVES.forEach((life, index) => {
 
   // The first three phases, by hand (later lives remember how).
   const sim = new CourtSim(g, rnd)
-  const bot = new CourtBot(sim, 0.72, rnd)
+  const bot = new CourtBot(sim, 0, rnd, false)
   const hand = (until: number, due: Due[], t0: number) => {
     sim.phase = g.s.phase
     sim.auto = g.remembers

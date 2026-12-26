@@ -42,8 +42,8 @@ export function jump(phase: PhaseId, f: number, now = Date.now()): Game {
     g.touch()
     s.energy = g.rate() * 7200
   } else {
-    s.avg = [0, 0.2, 10, 50000][phase]
-    s.energy = [0, 3, 600, 2e7][phase]
+    s.avg = [0, 0.2, 2, 500][phase]
+    s.energy = [0, 3, 30, 3000][phase]
   }
   s.total = s.energy * 12
   s.allTime = s.total

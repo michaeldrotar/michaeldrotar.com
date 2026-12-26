@@ -15,6 +15,8 @@ export interface Ball {
   speed: number
   /** Extra balls fade away after a while. */
   life: number
+  /** Seconds it still waits in the middle before it is served. */
+  wait: number
   quick: number; charge: number; lantern: number; prism: number
   spin: number
 }
@@ -31,7 +33,6 @@ export type CourtEvent =
   | { type: 'wall'; u: number; v: number }
   | { type: 'lunge'; v: number }
   | { type: 'serve' }
-  | { type: 'tired' }
 
 const MOTES: [MoteKind, FlagName][] = [['quicken', 'motes'], ['split', 'split'], ['charge', 'charge'], ['lantern', 'lantern'], ['prism', 'prism']]
 
@@ -52,11 +53,18 @@ export class CourtSim {
   t = 0
   private chainT = 0
   private serveIn = 1.5
-  private moteIn = 6
+  private moteIn = 1.5
   private sparkIn = 1
   private lungeIn = 0
   lunging = 0
   private othersAim = 0
+  private othersEye = 0
+  /** What the Other has picked up from watching: grows through the Court, along with the player's stars. */
+  private learned = 1
+  /** 0 to 1: how gently the Other plays. It eases off when it is winning. */
+  private ease = 0.3
+  /** Who the next ball from the middle goes to: 1 is the Other. */
+  private toward: 1 | -1 = 1
   private touched = 0
 
   constructor(private g: Game, private rnd: () => number = Math.random) {
@@ -68,8 +76,8 @@ export class CourtSim {
   /** In the Loop, and in lives that remember, nobody needs to steer. */
   auto = false
 
-  /** Reach from a standing start, for the foresight and for the bot. */
-  reach() { return 0.36 * this.g.stat('stamina') }
+  /** How far a rested paddle can go before it tires. */
+  private reach() { return 0.36 * this.g.stat('stamina') }
 
   private cruise() {
     const g = this.g
@@ -79,19 +87,31 @@ export class CourtSim {
   }
 
   private serve() {
+    if (this.phase === 2 || this.phase === 3) return this.serveFromMiddle()
     const first = !(this.g.s.count.hits ?? 0) && this.phase === 1
     const from = first ? 0.55 : FACE - 0.03
     const v = first ? this.me.v : this.other.v
-    const b: Ball = { u: from, v, du: -1, dv: 0, speed: this.cruise(), life: Infinity, quick: 0, charge: 0, lantern: 0, prism: 0, spin: 0 }
+    const b: Ball = { u: from, v, du: -1, dv: 0, speed: this.cruise(), life: Infinity, wait: 0, quick: 0, charge: 0, lantern: 0, prism: 0, spin: 0 }
     this.balls.push(b)
     if (!first) this.send(b, -1, this.phase === 1 ? this.near(0.12 + 0.03 * (this.g.s.count.hits ?? 0)) : this.near(0.75))
     this.events.push({ type: 'serve' })
   }
 
-  /** A place to land within `d` of the player, kept on the court. */
-  private near(d: number) {
+  /** By turns to each side, slowly at first and never far from whoever receives it. */
+  private serveFromMiddle() {
+    this.learned = 0.9 + 0.7 * (this.g.s.phase > 2 ? 1 : this.g.progress())
+    const dir = this.toward
+    this.toward = dir === 1 ? -1 : 1
+    const b: Ball = { u: 0, v: 0, du: dir, dv: 0, speed: this.cruise() * 0.5, life: Infinity, wait: 0.8, quick: 0, charge: 0, lantern: 0, prism: 0, spin: 0 }
+    this.send(b, dir, this.near(0.3, dir === 1 ? this.other : this.me))
+    this.balls.push(b)
+    this.events.push({ type: 'serve' })
+  }
+
+  /** A place to land within `d` of a paddle, kept on the court. */
+  private near(d: number, p = this.me) {
     const lim = W - 0.08
-    return Math.max(-lim, Math.min(lim, this.me.v + (this.rnd() * 2 - 1) * d))
+    return Math.max(-lim, Math.min(lim, p.v + (this.rnd() * 2 - 1) * d))
   }
 
   /** Aim a ball so that it lands at `v` on the far face, straight if it can. */
@@ -100,6 +120,21 @@ export class CourtSim {
     const a = Math.atan2(v - b.v, dist)
     b.du = Math.cos(a) * dir
     b.dv = Math.sin(a)
+  }
+
+  /**
+   * Keep a rally from settling into a straight line: a shot that would land on the
+   * waiting paddle is sent just past its edge. The surer the player's aim, the further.
+   */
+  private stir(b: Ball, dir: 1 | -1, sure: number) {
+    const p = dir === 1 ? this.other : this.me
+    const least = (p.half + 0.03 + this.rnd() * 0.12) * sure
+    const d = this.land(b, dir * FACE).v - p.v
+    if (Math.abs(d) >= least) return
+    const lim = W - 0.04
+    let side = Math.sign(d) || (this.rnd() < 0.5 ? -1 : 1)
+    if (Math.abs(p.v + side * least) > lim) side = -side
+    this.send(b, dir, p.v + side * least)
   }
 
   /** Where a ball will cross a face, allowing for the walls. */
@@ -140,7 +175,7 @@ export class CourtSim {
     for (const b of this.balls) this.moveBall(b, dt)
     this.balls = this.balls.filter((b) => b.life > 0)
 
-    if (this.phase === 3 && g.has('motes')) this.spawnMotes(dt)
+    if ((this.phase === 2 || this.phase === 3) && g.has('motes')) this.spawnMotes(dt)
     if (this.phase >= 4) this.spawnSparks(dt)
     else this.sparks = []
     if (this.chain && this.t - this.chainT > 2.6) this.chain = 0
@@ -153,7 +188,7 @@ export class CourtSim {
   private threat(face: number, dir: number) {
     let best: { v: number; t: number } | null = null
     for (const b of this.balls) {
-      if (b.du * dir <= 0) continue
+      if (b.du * dir <= 0 || b.wait > 0) continue
       const l = this.land(b, face)
       if (!best || l.t < best.t) best = l
     }
@@ -194,14 +229,18 @@ export class CourtSim {
       vel = Math.sign(d) * Math.min(top, Math.abs(d) / Math.max(dt, 1 / 60) * 0.35)
       if (Math.abs(d) < 0.004) vel = 0
     }
+    this.walk(p, vel, this.lunging > 0 ? Infinity : this.reach(), g.stat('recovery'), dt)
+  }
+
+  /** Move a paddle and spend its stamina. Between points both catch their breath. */
+  private walk(p: Paddle, vel: number, reach: number, recovery: number, dt: number) {
     p.v += vel * dt
     p.vel = vel
-    if (this.lunging <= 0) p.energy -= (Math.abs(vel) * dt) / this.reach()
-    p.energy = Math.min(1, p.energy + dt * 0.13 * g.stat('recovery') * (Math.abs(vel) > 0.01 ? 0.25 : 1))
+    const rest = this.balls.every((b) => b.wait > 0) ? 5 : Math.abs(vel) > 0.01 ? 0.25 : 1
+    p.energy = Math.min(1, p.energy - (Math.abs(vel) * dt) / reach + dt * 0.13 * recovery * rest)
     if (p.energy <= 0) {
       p.energy = 0
       p.tired = true
-      this.events.push({ type: 'tired' })
     } else if (p.tired && p.energy > 0.45) p.tired = false
   }
 
@@ -215,15 +254,25 @@ export class CourtSim {
       p.v += (to - p.v) * (1 - Math.exp(-dt * 7))
       return
     }
-    const max = 0.23 * this.g.stat('other')
-    const to = t ? t.v + this.othersAim * p.half : 0
+    // It plays by the player's rules: it sees the ball late, judges it roughly, and tires.
+    const g = this.g
+    this.othersEye = t ? this.othersEye + dt : 0
+    const effort = this.phase === 2 ? this.learned * (1 - 0.45 * this.ease) : this.learned
+    const speed = effort * g.stat('other')
+    const stamina = effort * g.stat('otherStamina')
+    const chasing = t && this.othersEye > 0.4 / speed
+    const to = chasing ? t.v + this.othersAim * p.half : p.energy > 0.7 ? p.v * 0.6 : p.v
     const d = Math.max(-lim, Math.min(lim, to)) - p.v
-    p.vel = Math.sign(d) * Math.min(max * (t ? 1 : 0.5), Math.abs(d) * 8)
-    p.v += p.vel * dt
+    const vel = p.tired || Math.abs(d) < 0.004 ? 0 : Math.sign(d) * Math.min(0.24 * speed * (chasing ? 1 : 0.5), Math.abs(d) * 8)
+    this.walk(p, vel, 0.36 * stamina, stamina, dt)
   }
 
   private moveBall(b: Ball, dt: number) {
     const g = this.g
+    if (b.wait > 0) {
+      b.wait -= dt
+      return
+    }
     b.life -= dt
     if (this.phase >= 4 && this.well && this.pull > 0) {
       const du = this.well.u - b.u
@@ -263,7 +312,12 @@ export class CourtSim {
           }
         }
 
-    if (b.du < 0 && b.u <= -FACE) {
+    if (this.phase >= 4 && Math.abs(b.u) >= FACE && b.u * b.du > 0) {
+      // Two balls can land at once. The paddle reaches just far enough for the second.
+      const p = b.du < 0 ? this.me : this.other
+      p.v = Math.max(b.v - p.half, Math.min(b.v + p.half, p.v))
+      this.strike(b, b.du < 0)
+    } else if (b.du < 0 && b.u <= -FACE) {
       if (b.u < -1.12) this.lose(b, true)
       else if (b.u > -1.02 && Math.abs(b.v - this.me.v) <= this.me.half + 0.022) this.strike(b, true)
     } else if (b.du > 0 && b.u >= FACE) {
@@ -281,9 +335,10 @@ export class CourtSim {
     const dir = mine ? 1 : -1
     p.flash = 1
     if (this.phase >= 4) {
-      const a = off * 0.7 + (this.rnd() - 0.5) * 0.5
+      const a = off * 0.7 + (this.rnd() - 0.5) * 0.9
       b.du = Math.cos(a) * dir
       b.dv = Math.sin(a)
+      this.stir(b, dir, 1)
       this.rally++
       this.events.push({ type: 'hit', mine, u: b.u, v: b.v, e: 0, still: false, rally: this.rally, ball: b })
       return
@@ -291,17 +346,19 @@ export class CourtSim {
     this.rally++
     g.best('bestRally', this.rally)
     if (mine) {
+      this.othersAim = (this.rnd() * 2 - 1) * 0.7
       const c = Math.min(1, g.stat('control'))
       const a = off * 0.85 * c + (this.rnd() * 2 - 1) * 0.6 * (1 - c)
       if (this.phase === 1) this.send(b, 1, this.near(0.3))
       else {
         b.du = Math.cos(a)
         b.dv = Math.sin(a)
+        this.stir(b, 1, c)
       }
     } else {
-      this.othersAim = (this.rnd() * 2 - 1) * 0.7
-      const spread = this.phase === 1 ? 0.12 + 0.03 * (g.s.count.hits ?? 0) : g.has('otherAim') ? Math.min(0.8, this.reach() * 0.9 + this.me.half) : 0.85
+      const spread = this.phase === 1 ? 0.12 + 0.03 * (g.s.count.hits ?? 0) : Math.min(0.85, (this.reach() * (g.has('otherAim') ? 0.9 : 1.1) + this.me.half) * (this.phase === 2 ? 1 - 0.45 * this.ease : 1))
       this.send(b, -1, this.near(spread))
+      if (this.phase > 1) this.stir(b, -1, Math.min(1, g.stat('control')))
     }
     const share = mine ? 1 : Math.min(1, g.stat('otherHit'))
     let e = 0
@@ -333,13 +390,20 @@ export class CourtSim {
     const spare = b.life !== Infinity || this.balls.filter((x) => x.life > 0).length > 1
     b.life = 0
     if (mine) {
-      g.bump('misses')
+      // A split ball that gets away costs nothing.
+      if (this.phase === 2 && !spare) {
+        g.bump('lost')
+        this.ease = Math.min(1, this.ease + 0.25)
+      }
       this.events.push({ type: 'miss', u: b.u, v: b.v, last: !spare })
     }
     else {
       const e = this.phase === 2 ? 3 * g.stat('hit') * g.stat('score') : 0
       this.events.push({ type: 'score', u: b.u, v: b.v, e })
-      g.bump('scores')
+      if (this.phase === 2) {
+        g.bump('won')
+        this.ease = Math.max(0, this.ease - 0.15)
+      }
     }
     if (!spare) this.rally = Math.floor(this.rally * Math.min(0.9, g.stat('rallyKeep')))
   }
@@ -400,16 +464,19 @@ export class CourtSim {
   }
 }
 
-/** Plays about as well as an attentive person: late to react, a little off. */
+/**
+ * Stands in for a person. A `keen` one works out where the ball will land; anyone
+ * else follows the ball with their eyes, as most people do, and wears themselves out.
+ */
 export class CourtBot {
   private seen = 0
   private aim = 0
   private last = 0
-  constructor(private sim: CourtSim, private skill = 0.8, private rnd: () => number = Math.random) {}
+  constructor(private sim: CourtSim, private skill = 0.8, private rnd: () => number = Math.random, private keen = true) {}
   update(dt: number) {
     const s = this.sim
-    let best: { v: number; t: number } | null = null
-    for (const b of s.balls) if (b.du < 0) { const l = s.land(b, -FACE); if (!best || l.t < best.t) best = l }
+    let best: { v: number; t: number; now: number } | null = null
+    for (const b of s.balls) if (b.du < 0 && b.wait <= 0) { const l = s.land(b, -FACE); if (!best || l.t < best.t) best = { ...l, now: b.v } }
     if (!best) {
       this.seen = 0
       // Drift home while there is nothing to do.
@@ -418,6 +485,11 @@ export class CourtBot {
     }
     this.seen += dt
     if (this.seen < 0.35) return
+    if (!this.keen) {
+      // Only close to the paddle is it clear where the ball is going.
+      s.target = best.t < 0.8 ? best.v : best.now
+      return
+    }
     if (this.t(best.v)) this.aim = (this.rnd() * 2 - 1) * (1.1 - this.skill) * 0.16
     s.target = best.v + this.aim
   }

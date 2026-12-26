@@ -20,9 +20,9 @@ Add `?dev` to the game's address for a bar that jumps between phases, or go stra
 | | Phase | Begins | The player's part |
 | --- | --- | --- | --- |
 | 1 | The Dark | at once | Meet the ball |
-| 2 | The Court | 2 minutes | Reach the ball, tire, recover, score |
-| 3 | The Rally | 30 minutes | Keep the ball going together, through motes |
-| 4 | The Loop | 3 hours | Arrange beats into a loop, bend the balls with gravity |
+| 2 | The Court | 2 minutes | Reach the ball, tire, recover, score, find the first motes |
+| 3 | The Rally | 10 minutes | Keep the ball going together, through motes |
+| 4 | The Loop | 30 minutes | Arrange beats into a loop, bend the balls with gravity |
 | 5 | The Reactor | 3 days | Build a ring of segments and set its drive |
 | 6 | The Gathering | 3 weeks | Grow matter by kind, time each collapse |
 | 7 | The Sphere | 3 months | Lay out panels, steer light with mirrors |
@@ -36,7 +36,7 @@ Then the player falls in and wakes in the dark, with echoes to spend on dark sta
 
 Energy per second is the phase's base price × the energy stat × the output of the phase's engine. Playing pays in seconds of progress, so an hour of good play is worth about a day away in every phase.
 
-Prices are generated. `npm run balance` has a reference player live through five lives on the schedule in [`scripts/balance.ts`](scripts/balance.ts), and prices each star at what the player holds when it is due. Run it after changing stars or engines, then check it with `npm run pacing`, which plays the game as four kinds of people.
+Prices are generated. `npm run balance` has a reference player live through five lives on the schedule in [`scripts/balance.ts`](scripts/balance.ts), and prices each star at what the player holds when it is due. Run it after changing stars or engines, then check it with `npm run pacing`, which plays the game as four kinds of people. `npm run pacing -- opening` does the same for the half hour at the paddle.
 
 ## Code
 
@@ -47,7 +47,7 @@ Prices are generated. `npm run balance` has a reference player live through five
 | `src/phases` | One folder per phase: engine, scene and panel |
 | `src/scenes`, `src/gfx` | Scene host and the WebGL 2 renderer |
 | `src/ui` | Interface, star map and story |
-| `src/audio` | Synthesised sound |
+| `src/audio` | Synthesised sound, and the composer that writes each phase's music as it plays |
 | `src/site`, `index.html` | The front page |
 
 `npm test` runs the tests, `npm run engine -- 5` prints how one phase's engine grows, `npm run sky` rebuilds the map from `scripts/figures.json`, and `npm run media` records the front page's videos.

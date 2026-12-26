@@ -66,7 +66,7 @@ export class Host {
       this.place = p
       this.scene = FACTORIES[p](this.ctx)
       this.scene.enter?.()
-      this.sound.drone(p)
+      this.sound.play(p)
       this.floats = []
       this.next = null
       this.fade = now ? 1 : 0
@@ -84,7 +84,7 @@ export class Host {
   /** Move to a phase whose scene carries straight on from this one. */
   glide(p: PhaseId) {
     this.place = p
-    this.sound.drone(p)
+    this.sound.play(p)
   }
 
   frame(dt: number) {
