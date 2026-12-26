@@ -97,7 +97,7 @@ export function ReactorPanel() {
       </svg>
 
       {picked !== null ? (
-        <Section title={swap ? 'Choose a segment to swap with' : l.ring[picked] ? `${MODS[l.ring[picked]!].name} here now` : 'An empty segment'} aside={<Button kind="quiet" onClick={() => setSwap(!swap)}>{swap ? 'Cancel' : 'Swap'}</Button>}>
+        <Section title={swap ? 'Tap another segment to swap' : l.ring[picked] ? `${MODS[l.ring[picked]!].name} fitted` : 'An empty segment'} aside={<Button kind="quiet" onClick={() => setSwap(!swap)}>{swap ? 'Cancel' : 'Swap'}</Button>}>
           {!swap && (
             <>
               <div class="reactor-pick">
@@ -114,12 +114,12 @@ export function ReactorPanel() {
                 })}
               </div>
               {l.ring[picked] && <p class="note">{MODS[l.ring[picked]!].text}</p>}
-              <p class="note">Rearranging is free. Changes are shown with the drive at its best.</p>
+              <p class="note">Move modules for free. The numbers compare each layout at its best drive setting.</p>
             </>
           )}
         </Section>
       ) : (
-        l.ring.slice(0, n).some((m) => !m) && <p class="note">Tap an empty segment to put something in it.</p>
+        l.ring.slice(0, n).some((m) => !m) && <p class="note">Tap an empty segment to fit a module.</p>
       )}
 
       <Section title="Drive" aside={`${pct(drive)}`}>
@@ -128,10 +128,10 @@ export function ReactorPanel() {
           <Slider label="Drive" value={drive} onInput={(v) => { l.drive = v; l.gov = false; g.touch(); redraw() }} />
         </div>
         <p class="note">
-          {gov ? 'The governor holds the drive at its best.' : out > peak * 0.995 ? <span class="good">As good as it gets, until something changes.</span> : <>More drive, more speed, and fewer held in (dotted). <b class="good">{mult(peak / Math.max(out, peak * 1e-3))}</b> at the top of the curve.</>}
+          {gov ? 'The governor holds the drive at its best.' : out > peak * 0.995 ? <span class="good">Peak output for this ring.</span> : <>Higher drive speeds up the balls. The dotted line shows how many stay in. <b class="good">{mult(peak / Math.max(out, peak * 1e-3))}</b> output at the peak.</>}
         </p>
         {g.has('r.governor') && (
-          <Button onClick={() => { l.drive = drive; l.gov = !l.gov; changed(3) }}>{gov ? 'Take the drive yourself' : 'Let the governor hold it'}</Button>
+          <Button onClick={() => { l.drive = drive; l.gov = !l.gov; changed(3) }}>{gov ? 'Set drive by hand' : 'Use governor'}</Button>
         )}
       </Section>
 
@@ -156,7 +156,7 @@ export function ReactorPanel() {
             )
           })}
         </div>
-        {have.length < MOD_IDS.length && <p class="note">Something else may fit here.</p>}
+        {have.length < MOD_IDS.length && <p class="note">Look to the stars for more modules.</p>}
       </Section>
     </>
   )

@@ -38,13 +38,13 @@ function Dredge({ l }: { l: GiantState }) {
   const got = haul(g, l, depth)
   const dip = giantEngine.output(g, after(l, depth)) / giantEngine.output(g, l)
   const calm = l.calm / (l.calm + SETTLE)
-  const mood = l.calm < 0.35 * SETTLE ? 'The layers are still settling' : l.calm < SETTLE ? 'Settling. Waiting lifts more' : 'A good moment. The layers refill in a few hours'
+  const mood = l.calm < 0.35 * SETTLE ? 'The layers are still settling' : l.calm < SETTLE ? 'Wait for more Metal' : 'A good time to dredge. The layers will refill.'
   return (
     <div class="card giant-dredge">
       <div class="row">
         <div class="grow">
           <b class="giant-haul">+{num(got, sci())}</b> Metal
-          <div class="note">Output dips to {mult(dip)}</div>
+          <div class="note">Output after dredging {mult(dip)}</div>
         </div>
         <Button kind="main" disabled={l.calm < 60} onClick={() => { dredge(g, l, depth); done() }}>Dredge</Button>
       </div>
@@ -63,7 +63,7 @@ function Dredge({ l }: { l: GiantState }) {
       </div>
       {l.up.pulse > 0 && (
         <label class="giant-pulse">
-          <span>{l.pulse > 0 ? `By itself every ${l.pulse} hours` : 'Never by itself'}</span>
+          <span>{l.pulse > 0 ? `Dredge every ${l.pulse}h` : 'Dredge by hand'}</span>
           <Slider label="Hours between dredges" min={0} max={24} step={1} value={l.pulse} onInput={(v) => { l.pulse = v; redraw() }} />
         </label>
       )}
@@ -116,12 +116,12 @@ function Layers({ l }: { l: GiantState }) {
             </div>
           )
         })}
-        <div class="giant-core" style={{ top: `${ROW * n}px` }}>Iron core, holding the light at {pct(lift(g, l))}</div>
+        <div class="giant-core" style={{ top: `${ROW * n}px` }}>Iron limits output to {pct(lift(g, l))}</div>
       </div>
       {g.has('g.balance') && (
         <div class="row giant-auto">
-          <span class="note grow">{auto ? 'The shells share it by themselves' : 'You share it by hand'}</span>
-          <Button onClick={() => { l.hand = !l.hand; done() }}>{auto ? 'Take over' : 'Let them share'}</Button>
+          <span class="note grow">{auto ? 'Pressure balances automatically' : 'You set the pressure'}</span>
+          <Button onClick={() => { l.hand = !l.hand; done() }}>{auto ? 'Take over' : 'Auto balance'}</Button>
         </div>
       )}
     </Section>
@@ -138,7 +138,7 @@ function Offer({ l, b }: { l: GiantState; b: Buy }) {
     <div class="giant-offer">
       <div class="grow">
         <div>{shell ? `${ELEMENTS[b].name} shell` : UPS[b].name}{level > 0 && b !== 'pulse' && <em>{level}</em>}</div>
-        <div class="note">{shell ? `Can burn ${mult(LEVEL)} as much` : UPS[b].text}</div>
+        <div class="note">{shell ? `Burn capacity ${mult(LEVEL)}` : UPS[b].text}</div>
       </div>
       <Button repeat disabled={l.metal < price} label={`${shell ? ELEMENTS[b].name + ' shell' : UPS[b].name}, ${num(price)} Metal, ${effect}`} onClick={() => { if (buy(l, b)) done() }}>
         <span class="price">{num(price, sci())}</span>

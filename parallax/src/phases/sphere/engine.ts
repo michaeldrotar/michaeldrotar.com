@@ -22,12 +22,12 @@ export interface KindDef {
 }
 
 export const KINDS: Record<Kind, KindDef> = {
-  collector: { name: 'Collector', text: 'Turns light into energy, and gets hot.', gain: 'More energy', color: [1, 0.72, 0.2], panel: 420, level: 900 },
-  foundry: { name: 'Foundry', text: 'Turns light into lattice, which everything here is built from. Gets hot.', gain: 'More lattice', color: [1, 0.36, 0.2], panel: 520, level: 900 },
-  mirror: { name: 'Mirror', flag: 'd.mirrors', text: 'Throws the light it receives onto every collector and foundry beside it.', gain: 'Brighter reflection', color: [0.6, 0.8, 1], panel: 500, level: 1300 },
+  collector: { name: 'Collector', text: 'Turns light into energy and gives off heat.', gain: 'More energy', color: [1, 0.72, 0.2], panel: 420, level: 900 },
+  foundry: { name: 'Foundry', text: 'Makes lattice for new panels and gives off heat.', gain: 'More lattice', color: [1, 0.36, 0.2], panel: 520, level: 900 },
+  mirror: { name: 'Mirror', flag: 'd.mirrors', text: 'Reflects light onto adjacent collectors and foundries.', gain: 'Brighter reflection', color: [0.6, 0.8, 1], panel: 500, level: 1300 },
   radiator: { name: 'Radiator', flag: 'd.radiator', text: 'Carries heat away from every panel beside it.', gain: 'Better cooling', color: [0.2, 0.75, 0.75], panel: 500, level: 1300 },
-  relay: { name: 'Relay', flag: 'd.relay', text: 'Panels on opposite sides of it act as if they touched, only more strongly. Casts no shade.', gain: 'Stronger joins', color: [0.62, 0.45, 1], panel: 1500, level: 6000 },
-  lens: { name: 'Lens', flag: 'd.lens', text: 'Doubles every collector in the straight line that runs through it, without heating them. Lines that cross do not add up. Casts no shade.', gain: 'Stronger focus', color: [0.95, 0.95, 0.85], panel: 2500, level: 9000 },
+  relay: { name: 'Relay', flag: 'd.relay', text: 'Links opposite panels as neighbours and strengthens the link. Casts no shade.', gain: 'Stronger joins', color: [0.62, 0.45, 1], panel: 1500, level: 6000 },
+  lens: { name: 'Lens', flag: 'd.lens', text: 'Doubles collector output along a line without adding heat or shade. Each collector benefits from just one lens.', gain: 'Stronger focus', color: [0.95, 0.95, 0.85], panel: 2500, level: 9000 },
 }
 export const KIND_IDS = Object.keys(KINDS) as Kind[]
 

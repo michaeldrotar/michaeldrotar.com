@@ -28,7 +28,7 @@ export function SkyView() {
     m.onPick = (p) => {
       if (tieRef.current && p?.kind === 'star') {
         const why = g.filamentBlock(tieRef.current, p.con)
-        if (why) toast('No thread here', why)
+        if (why) toast('Can’t tie these together', why)
         else g.tie(tieRef.current, p.con)
         setTie(null)
       }
@@ -86,24 +86,24 @@ export function SkyView() {
           <span class="note"> {num(g.rate() * (g.auto ? g.pace() : 1), s.settings.sci)}/s{s.cycle > 1 ? ` · ${s.echoes} ${s.echoes === 1 ? 'echo' : 'echoes'}` : ''}</span>
         </div>
       </header>
-      {tie && <p class="hint sky-hint">Choose a constellation to tie to {SKY[tie].name}. <Button kind="quiet" onClick={() => setTie(null)}>Cancel</Button></p>}
+      {tie && <p class="hint sky-hint">Tie a finished constellation to {SKY[tie].name}. <Button kind="quiet" onClick={() => setTie(null)}>Cancel</Button></p>}
       {pick ? (
         <Card pick={pick} act={() => act(pick)} close={() => m.select(null)} tie={(id) => setTie(id)} />
       ) : (
-        g.starCount === 0 && !tie && <p class="hint sky-hint">There is something up here. Touch it.</p>
+        g.starCount === 0 && !tie && <p class="hint sky-hint">Touch the light.</p>
       )}
       <div class={`sky-tools ${pick ? 'with-card' : ''}`}>
-        {g.starCount > 0 && (near || !next ? <Button onClick={() => m.next()} disabled={!near}>{near ? `Next of ${near}` : 'Every star here is lit'}</Button> : (
+        {g.starCount > 0 && (near || !next ? <Button onClick={() => m.next()} disabled={!near}>{near ? `Next · ${near} ready` : 'All lit here'}</Button> : (
           <Button onClick={() => m.select(next, true)}>Next: {next.kind === 'gate' ? g.gate()!.name : SKY[next.con].stars[next.i].name}, {soon(g.wait(next.cost))}</Button>
         ))}
-        {can.length >= 4 && <Button onClick={buyAll} title="Lights the cheapest first until the energy runs out">Light all I can</Button>}
+        {can.length >= 4 && <Button onClick={buyAll} title="Light or brighten stars, cheapest first">Light all I can</Button>}
       </div>
     </div>
   )
 }
 
 /** Income grows by far more than this estimate knows, so a long one says nothing useful. */
-const soon = (s: number) => (s < 20 * 86400 ? `in ${time(s)}` : 'far off for now')
+const soon = (s: number) => (s < 20 * 86400 ? `in ${time(s)}` : 'still far off')
 
 function Card({ pick, act, close, tie }: { pick: Pick; act: () => void; close: () => void; tie: (con: string) => void }) {
   const g = app.game
@@ -123,7 +123,7 @@ function Card({ pick, act, close, tie }: { pick: Pick; act: () => void; close: (
         <CardHead title={gate.name} sub={`After ${PHASES[s.phase].name}`} close={close} />
         <p class="story">{gate.text}</p>
         {!gate.ready ? (
-          <p class="note">Finish {gate.need} constellations of this part of the sky first. You have {gate.done}.</p>
+          <p class="note">Finish {gate.need} constellations in this phase. {gate.done} complete.</p>
         ) : (
           <>
             <Price cost={gate.cost} />
@@ -140,8 +140,8 @@ function Card({ pick, act, close, tie }: { pick: Pick; act: () => void; close: (
       <div class="sky-card">
         <CardHead title={d.name} sub="Dark star" close={close} />
         <p>{d.text}</p>
-        <p class="note">It opens {CON[d.con].fx.length} stars that a first life cannot see.</p>
-        {own ? <p class="good">Lit, for good.{d.id !== 'memory' ? ' Look under the moon for what it does.' : ''}</p> : (
+        <p class="note">Reveals {CON[d.con].fx.length} stars hidden in your first life.</p>
+        {own ? <p class="good">Lit for good.{d.id !== 'memory' ? ' Tap the moon to use it.' : ''}</p> : (
           <>
             <span class="note"><b class={s.echoes >= d.cost ? 'price' : 'bad'}>{d.cost}</b> {d.cost === 1 ? 'echo' : 'echoes'} · you have {s.echoes}</span>
             <Button kind="main" disabled={s.echoes < d.cost} onClick={act}>Remember</Button>
@@ -165,11 +165,11 @@ function Card({ pick, act, close, tie }: { pick: Pick; act: () => void; close: (
   const side = s.choice[id] ?? 0
   return (
     <div class="sky-card">
-      <CardHead title={star.name} sub={whole || gone ? SKY[pick.con].name : knows ? `Part of something. ${left} ${left === 1 ? 'star' : 'stars'} missing` : 'A star'} close={close} />
-      {g.asleep(pick.con) && rank > 0 && <p class="note">Kept from before. It wakes when you reach {PHASES[con.phase as PhaseId].name}.</p>}
+      <CardHead title={star.name} sub={whole || gone ? SKY[pick.con].name : knows ? `${left} ${left === 1 ? 'star' : 'stars'} missing` : 'A star'} close={close} />
+      {g.asleep(pick.con) && rank > 0 && <p class="note">Kept from your last life. It wakes in {PHASES[con.phase as PhaseId].name}.</p>}
       {gone ? <p class="note">Given to the dark. Its weight stays with you.</p> : fx.options.length > 1 ? (
         <div class="fork">
-          <span class="note">A double star. Only one of them shines, and you can change your mind.</span>
+          <span class="note">A double star. Choose one effect. You can switch at any time.</span>
           {fx.options.map((o, k) => (
             <button key={k} class={`btn ${side === k ? 'main' : ''}`} aria-pressed={side === k} onClick={() => { g.choose(id, k); redraw() }}>{o.map((e) => describe(e)).join(', ')}</button>
           ))}
@@ -196,7 +196,7 @@ function Card({ pick, act, close, tie }: { pick: Pick; act: () => void; close: (
         {s.dark.includes('far') && rank > 0 && !gone && !s.reflected.includes(id) && g.reflectable(id) && (
           <Button disabled={s.shadow < g.reflectCost()} onClick={() => { g.reflect(id); redraw() }}>Reflect · {num(g.reflectCost())} shadow</Button>
         )}
-        {s.reflected.includes(id) && <span class="note">Reflected: a third stronger</span>}
+        {s.reflected.includes(id) && <span class="note">Reflected · stronger in this life</span>}
         {s.dark.includes('ascend') && whole && !gone && (
           <Button kind={s.ascendant.includes(pick.con) ? 'main' : ''} disabled={!s.ascendant.includes(pick.con) && s.ascendant.length >= Math.floor(g.stat('ascend'))} onClick={() => { g.toggleAscendant(pick.con); redraw() }}>
             {s.ascendant.includes(pick.con) ? 'Ascendant' : 'Raise'} · {s.ascendant.length}/{Math.floor(g.stat('ascend'))}
@@ -211,9 +211,9 @@ function Card({ pick, act, close, tie }: { pick: Pick; act: () => void; close: (
       </div>
       {s.phase === 10 && g.edible().includes(pick.con) && (
         <div class="whole">
-          <p class="note">Give all of {SKY[pick.con].name} to the dark. Mass {mult(g.swallowGain(pick.con))}. What it did for you is lost; its weight is not.</p>
+          <p class="note">Give {SKY[pick.con].name} to the dark. Mass {mult(g.swallowGain(pick.con))}. Its weight stays. Some bonuses may fade.</p>
           <Price cost={g.swallowCost()} />
-          <Button kind="warn" disabled={s.energy < g.swallowCost()} onClick={() => { if (!g.swallow(pick.con)) toast('Not yet', 'The hole’s own stars go last.'); redraw() }}>Let it fall</Button>
+          <Button kind="warn" disabled={s.energy < g.swallowCost()} onClick={() => { if (!g.swallow(pick.con)) toast('Not yet', 'Give up the other constellations first.'); redraw() }}>Let it fall</Button>
         </div>
       )}
     </div>

@@ -64,7 +64,7 @@ export function NovaPanel() {
     <>
       <div ref={top} class="sec">
         <Section title={free > 0 ? (free === 1 ? 'One wave to send' : `${free} waves to send`) : 'Every wave is out'} aside={`${num(flow * 3600, sci)} ejecta an hour`}>
-          <p class="note">Each nebula wants its own mix of six parts. Guess it, send a wave, and see how many were right. The closer the mix, the brighter it burns.</p>
+          <p class="note">Each nebula has a favourite mix of six parts. Order doesn’t matter. The closer your match, the faster it grows.</p>
           <div class="nova-grid" role="group" aria-label="Nebula">
             {l.neb.map((x, i) => {
               const w = l.waves.find((q) => q.to === i)
@@ -87,15 +87,15 @@ export function NovaPanel() {
             <span class="grow note">
               {n.pool.length === 1
                 ? could ? <span class="good">This is exactly what {NEBULAE[to].name} wants.</span> : 'You already know what it wants.'
-                : could ? `This could be it. ${n.pool.length} mixes still fit.` : <>Not quite it, going by earlier waves.</>}
+                : could ? `This could be it. ${n.pool.length} mixes still fit.` : <>Earlier waves rule out this mix.</>}
             </span>
-            {!could && <Button kind="quiet" onClick={() => { draft.parts[to] = spread(MIXES[n.pool[Math.floor(Math.random() * n.pool.length)]]); redraw() }}>{n.pool.length === 1 ? 'Use it' : 'Try one that fits'}</Button>}
+            {!could && <Button kind="quiet" onClick={() => { draft.parts[to] = spread(MIXES[n.pool[Math.floor(Math.random() * n.pool.length)]]); redraw() }}>{n.pool.length === 1 ? 'Use known mix' : 'Try one that fits'}</Button>}
           </div>
           {n.pool.length === 1 && n.tried.length > 0 ? null : n.tried.length > 0 ? (
             <div class="nova-tried">
               {n.tried.slice(-4).map((t) => <div><Dots mix={t.mix} /><span class={t.hit === PARTS ? 'good' : ''}>{t.hit} of 6 right</span></div>)}
             </div>
-          ) : <p class="note">{n.lv >= BLOOM[2] ? 'It bloomed, and its taste shifted by one part.' : 'Tap the parts to change them. When the wave lands you learn how many were right.'}</p>}
+          ) : <p class="note">{n.lv >= BLOOM[2] ? 'One part of the mix changed when it bloomed.' : 'Tap a part to change it. When your wave lands, you’ll see how many parts matched.'}</p>}
           <div class="nova-len" role="group" aria-label="Length">
             {LENGTHS.map((x, i) => (
               <button type="button" class={`btn ${i === draft.len ? 'on' : ''}`} aria-pressed={i === draft.len} onClick={() => { draft.len = i; redraw() }}>{x.name}<small>{time(waveTime(g, l, i))}</small></button>
@@ -104,7 +104,7 @@ export function NovaPanel() {
           {there ? (
             <div class="row">
               <span class="grow note">On its way with <Dots mix={there.mix} /><br />Lands in {time(there.dur - there.t)}</span>
-              <Button title="What it has done so far stays, and the rest of its price comes back" onClick={act(() => recall(g, l, there))}>Call back</Button>
+              <Button title="Keep the growth so far and reclaim the unused ejecta" onClick={act(() => recall(g, l, there))}>Call back</Button>
             </div>
           ) : (
             <button type="button" class="btn main nova-send" disabled={!canSend(g, l, to, draft.len)} onClick={act(() => send(g, l, to, mix, draft.len))}>
@@ -112,7 +112,7 @@ export function NovaPanel() {
               <span class="price">{num(cost, sci)}</span>
             </button>
           )}
-          {!there && <p class="note">{draft.len === 0 ? 'Short waves are the quickest way to ask.' : 'Long waves bring more in all, but only a good match holds its strength that far.'}</p>}
+          {!there && <p class="note">{draft.len === 0 ? 'Try a short wave to test a mix.' : 'Long waves give more growth, especially with a close match.'}</p>}
           {g.has('n.auto') && (
             <label class="nova-check">
               <input type="checkbox" checked={l.auto} onChange={act(() => (l.auto = !l.auto))} />
@@ -124,7 +124,7 @@ export function NovaPanel() {
         <div class="card">
           <div class="stat"><b>{NEBULAE[to].name}, level {n.lv}</b><span>{next ? `blooms at ${next}` : 'in full bloom'}</span></div>
           <Bar value={n.xp / need(n.lv)} label="Growth to the next level" />
-          <p class="note">{n.lv ? `${NEBULAE[to].trait(blooms(n.lv))}.` : 'Dark for now. The first wave will light it.'}</p>
+          <p class="note">{n.lv ? `${NEBULAE[to].trait(blooms(n.lv))}.` : 'Send waves to light this nebula.'}</p>
           {n.lv > 0 && (
             <button type="button" class="btn nova-send" disabled={!hungry(n) || l.ejecta < price} onClick={act(() => feed(l, to))}>
               <span>{hungry(n) ? `Feed · ${gain(gainFrom(l, to, n.lv, n.fed + 1))} output` : 'Full until its next level'}</span>
@@ -152,7 +152,7 @@ export function NovaPanel() {
             </div>
           )
         })}
-        <p class="note">Waves travel at {mult(speed(g, l))} speed. Every bloom makes all waves stronger, {mult(wind(l))} so far. A nebula can be fed once for each level.</p>
+        <p class="note">Wave speed {mult(speed(g, l))}. Each bloom strengthens all waves, now at {mult(wind(l))}. Feed each nebula once per level.</p>
       </Section>
     </>
   )

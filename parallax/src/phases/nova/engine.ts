@@ -27,16 +27,16 @@ export interface NebulaDef { name: string; trait: (n: number) => string }
 const p = (n: number, each: number) => `${Math.round(n * each * 100)}%`
 export const NEBULAE: NebulaDef[] = [
   { name: 'Crab', trait: (n) => `Its pulsar drives every wave ${p(n, 0.05)} faster` },
-  { name: 'Veil', trait: (n) => `Short waves bring ${p(n, 0.2)} more` },
+  { name: 'Veil', trait: (n) => `Short waves give ${p(n, 0.2)} more growth` },
   { name: 'Orion', trait: (n) => `${p(n, 0.15)} more ejecta` },
   { name: 'Helix', trait: (n) => `Orion and Lagoon shine ${p(n, 0.2)} brighter` },
   { name: 'Lagoon', trait: (n) => `Waves cost ${Math.round((1 - 0.92 ** n) * 100)}% less` },
   { name: 'Eagle', trait: (n) => `Feeding a nebula costs ${Math.round((1 - 0.94 ** n) * 100)}% less` },
-  { name: 'Carina', trait: (n) => `Perfect matches bring ${p(n, 0.12)} more` },
+  { name: 'Carina', trait: (n) => `Perfect matches give ${p(n, 0.12)} more growth` },
   { name: 'Rosette', trait: (n) => `Everything shines ${p(n, 0.01)} brighter for each nebula in bloom` },
   { name: 'Ring', trait: (n) => `The faintest nebula receives ${p(n, 0.06)} of every wave` },
-  { name: 'Trifid', trait: (n) => `Waves of three or more elements bring ${p(n, 0.1)} more` },
-  { name: 'Horsehead', trait: (n) => `Very long waves bring ${p(n, 0.1)} more` },
+  { name: 'Trifid', trait: (n) => `Waves with at least three elements give ${p(n, 0.1)} more growth` },
+  { name: 'Horsehead', trait: (n) => `Very long waves give ${p(n, 0.1)} more growth` },
   { name: 'Tarantula', trait: (n) => `Shines ${p(n, 0.05)} brighter for each nebula in bloom` },
 ]
 

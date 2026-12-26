@@ -32,10 +32,10 @@ export function Journal() {
         </header>
         {tab === 'story' && (groups.length ? [...groups].reverse().map((x) => (
           <section class="chapter"><h3>{x.title}</h3>{x.lines.map((t) => <p class="story">{t}</p>)}</section>
-        )) : <p class="note">Nothing has happened yet.</p>)}
+        )) : <p class="note">The first page is still blank.</p>)}
         {tab === 'firsts' && (
           <>
-            <p class="note">Each one adds 2% to all energy, in this life and the next.</p>
+            <p class="note">Each First adds 2% to all energy, in every life.</p>
             <ul class="firsts">
               {FIRSTS.filter((f) => !f.hidden || s.firsts.includes(f.id)).map((f) => {
                 const on = s.firsts.includes(f.id)
@@ -46,7 +46,7 @@ export function Journal() {
         )}
         {tab === 'numbers' && (
           <div class="sec">
-            <Stat label="Energy gathered, ever" value={num(s.allTime, s.settings.sci)} />
+            <Stat label="Energy across all lives" value={num(s.allTime, s.settings.sci)} />
             <Stat label="Since you first woke" value={time((g.now() - s.created) / 1000)} />
             <Stat label="Lives" value={s.cycle} />
             <Stat label="Flow of time" value={`×${g.pace().toFixed(2)}`} />
@@ -54,7 +54,7 @@ export function Journal() {
             <Stat label="Constellations finished" value={g.finished.length} />
             <Stat label="Longest rally" value={s.count.bestRally ?? 0} />
             <Stat label="Comets met" value={s.comet.seen} />
-            {Object.values(PHASES).filter((p) => (s.mastery[p.id] ?? 0) > 0 && p.id > 3).map((p) => <Stat label={`Mastery: ${p.name}`} value={g.mastery(p.id)} hint="Grows with everything you gather by playing here" />)}
+            {Object.values(PHASES).filter((p) => (s.mastery[p.id] ?? 0) > 0 && p.id > 3).map((p) => <Stat label={`Mastery: ${p.name}`} value={g.mastery(p.id)} hint="Grows as you earn rewards by playing this phase" />)}
           </div>
         )}
       </div>

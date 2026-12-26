@@ -17,10 +17,10 @@ const DEG30 = Math.PI / 6
 
 /** The first few boards with something new explain it. */
 const NOTES: Record<string, string> = {
-  splitter: 'Glass lets half the light straight through',
-  filter: 'Tinted glass colours the light. Each flower wants its own colour',
-  fixed: 'A mirror without a ring is fixed in place',
-  prism: 'A prism gathers colours and sends them on together',
+  splitter: 'Glass lets half the light through',
+  filter: 'Match the glass to the flower’s colour',
+  fixed: 'Only mirrors with rings can turn',
+  prism: 'A prism combines colours in one beam',
 }
 
 interface Ray extends Beam { born: number; key: number }
@@ -147,7 +147,7 @@ export const sphereScene: SceneFactory = (ctx) => {
   const state = () => ctx.game.s.local[7] as SphereState | undefined
 
   const scene = {
-    hint: 'Tap the mirrors to bring the light to every flower.',
+    hint: 'Tap mirrors to turn them. Light every flower.',
     /** For tests that play. */
     get peek() { return { board, light, ready: solvedAt < 0 && now - born > 0.3 } },
     where: (i: number) => ({ x: (at(i).x - view.x) * view.s + view.mx, y: (at(i).y - view.y) * view.s + view.my }),

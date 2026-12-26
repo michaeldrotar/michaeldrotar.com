@@ -36,7 +36,7 @@ main > section { padding: clamp(72px, 12vh, 150px) var(--gut); max-width: 1480px
 .journey .aside { color: var(--dim); margin: 18px 0 clamp(40px, 7vh, 80px); }
 .journey article { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 2.4fr); grid-template-rows: auto 1fr; gap: 10px clamp(24px, 4vw, 64px); padding: 0 0 clamp(56px, 10vh, 110px) 28px; border-left: 1px solid color-mix(in srgb, var(--c) 45%, transparent); position: relative; }
 .journey article::before { content: ''; position: absolute; left: -6px; top: 6px; width: 11px; height: 11px; border-radius: 50%; background: var(--c); box-shadow: 0 0 22px 4px var(--c); }
-.when { color: var(--c); font-weight: 500; line-height: 1.4; }
+.phase { color: var(--c); font-weight: 500; line-height: 1.4; }
 .what { grid-column: 1; display: grid; gap: 14px; align-content: start; }
 .what p { color: var(--dim); font-size: 17px; }
 .journey video { grid-column: 2; grid-row: 1 / 3; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 14px; box-shadow: 0 0 90px -20px color-mix(in srgb, var(--c) 45%, transparent); }

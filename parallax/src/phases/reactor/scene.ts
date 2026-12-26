@@ -283,7 +283,7 @@ export const reactorScene: SceneFactory = (ctx) => {
   return {
     /** For scripts that play. */
     sim,
-    hint: 'Move around the ring: your shield catches the warm balls that break loose.',
+    hint: 'Move your shield around the ring to catch escaping balls.',
     enter() {
       sim.idle = 99
     },

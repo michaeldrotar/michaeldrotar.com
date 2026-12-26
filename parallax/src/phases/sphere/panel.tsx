@@ -82,8 +82,8 @@ export function SpherePanel() {
   return (
     <>
       <div>
-        <Stat label="Output" value={'×' + num(sphereEngine.output(g, l), sci)} hint="What the shell multiplies all energy by" />
-        <Stat label="Lattice" value={<>{num(l.lattice, sci)} <span class="sphere-rate">+{num(sphereEngine.material!.rate(g, l), sci)}/s</span></>} hint="What panels and levels are built from" />
+        <Stat label="Output" value={'×' + num(sphereEngine.output(g, l), sci)} hint="Energy multiplier from the shell" />
+        <Stat label="Lattice" value={<>{num(l.lattice, sci)} <span class="sphere-rate">+{num(sphereEngine.material!.rate(g, l), sci)}/s</span></>} hint="Spend lattice to build and upgrade panels" />
       </div>
 
       <div class="sphere-map">
@@ -115,17 +115,17 @@ export function SpherePanel() {
         {R > 3 && <Button kind="quiet" onClick={() => setNear(!near)}>{near ? 'Whole shell' : 'Closer'}</Button>}
       </div>
 
-      {pick < 0 && <p class="note">Tap a cell to build there. Red edges are heat: a hot panel gives less.</p>}
+      {pick < 0 && <p class="note">Tap a cell to build. Red edges mean the panel is hot and produces less.</p>}
 
       {pick >= 0 && (
         <div class="sphere-tray" ref={tray}>
           <div class="row">
             <div class="grow">
               <b>{here ? KINDS[here].name : 'Empty cell'}</b>
-              <div class="sphere-small">{move_ ? 'Tap where it should go. The numbers are output.' : describe(here, glow.ease[pick], glow.light[pick])}</div>
+              <div class="sphere-small">{move_ ? 'Tap a destination. Numbers show the change in output.' : describe(here, glow.ease[pick], glow.light[pick])}</div>
             </div>
             {here && <Button onClick={() => setMoving(!moving)}>{moving ? 'Cancel' : 'Move'}</Button>}
-            {here && !moving && <Button label="Take down" title={`Gives back ${num(-swapCost(g, l, pick, null), sci)} lattice`} onClick={() => { build(g, l, pick, null); done() }}>Remove</Button>}
+            {here && !moving && <Button label="Remove panel" title={`Gives back ${num(-swapCost(g, l, pick, null), sci)} lattice`} onClick={() => { build(g, l, pick, null); done() }}>Remove</Button>}
           </div>
           {!moving && (
             <div class="sphere-kinds">
@@ -150,13 +150,13 @@ export function SpherePanel() {
         <label class="row sphere-switch">
           <span class="grow">
             <b>Architects</b>
-            <span class="sphere-small">Fill empty cells and raise levels every hour. They never move what you placed.</span>
+            <span class="sphere-small">Each hour they build in empty cells and upgrade panels. Your layout stays in place.</span>
           </span>
           <input type="checkbox" checked={l.architect} onChange={() => { l.architect = !l.architect; done() }} />
         </label>
       )}
 
-      <Section title="Levels" aside="for every panel of a kind">
+      <Section title="Levels" aside="apply to every panel of that kind">
         {kinds.map((k) => {
           const have = count(l, k)
           const up = compare(g, l, l.cells, { ...l.level, [k]: (l.level[k] ?? 0) + 1 })
@@ -199,9 +199,9 @@ function touches(l: SphereState, i: number, k: Kind, n: number): number[] {
 }
 
 function describe(k: Kind | null, ease: number, light: number) {
-  if (!k) return 'What to build here?'
+  if (!k) return 'Choose a panel to build.'
   if (k === 'collector' || k === 'foundry') return `Light ${num(light)}. ${ease > 0.96 ? 'Cool, at full strength.' : `Heat holds it to ${Math.round(ease * 100)}%.`}`
   if (k === 'lens') return 'Doubles collectors along the marked line.'
-  if (k === 'relay') return 'Joins the marked panels across itself.'
+  if (k === 'relay') return 'Links the marked panels.'
   return k === 'mirror' ? 'Lights the marked panels.' : 'Cools the marked panels.'
 }

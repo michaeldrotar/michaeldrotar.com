@@ -32,9 +32,9 @@ export function GatheringPanel() {
   const old = time(l.age)
   const advice =
     more < 0.5 ? 'Too thin to collapse yet'
-    : share >= 0.9995 ? `Still climbing at ${old}, worth waiting`
-    : share > 0.97 ? `${old} old, about the best moment`
-    : `${old} old, past its best`
+    : share >= 0.9995 ? `${old} · Still climbing. Wait a little.`
+    : share > 0.97 ? `${old} · Near the peak`
+    : `${old} · Past the peak`
 
   return (
     <>
@@ -47,18 +47,18 @@ export function GatheringPanel() {
           </div>
           <Button kind="main" disabled={more < 0.5} onClick={act(() => collapse(g, l))}>
             <span class="gathering-fall">
-              <b>Let it fall in</b>
+              <b>Collapse</b>
               <span>+{num(more, sci)} density · +{hotter < 1.1 ? ((hotter - 1) * 100).toFixed(1) : num((hotter - 1) * 100)}% output</span>
             </span>
           </Button>
-          {l.collapses < 3 && <p class="note">Dust and matter are lost. The density stays: every later cloud works faster, and the core burns hotter.</p>}
+          {l.collapses < 3 && <p class="note">Collapse resets dust and matter. You keep the density, so the next cloud grows faster and the core burns hotter.</p>}
         </div>
       </Section>
 
       <Section title={`${num(gatheringEngine.material!.rate(g, l), sci)} dust a second`} aside={
         <span class="gathering-seg" role="group" aria-label="How many to buy">
           {AMOUNTS.map((a) => (
-            <button type="button" aria-pressed={amount === a} onClick={() => setAmount(a)}>{a === 1000 ? 'Most' : `×${a}`}</button>
+            <button type="button" aria-pressed={amount === a} onClick={() => setAmount(a)}>{a === 1000 ? 'Max' : `×${a}`}</button>
           ))}
         </span>
       }>
@@ -95,10 +95,10 @@ export function GatheringPanel() {
             )
           })}
         </div>
-        <p class="note">Every {BATCH} bought of a kind makes it ×{STEP} as fast. Tap a kind and your shepherds drive it ×{HERD}: high ones pay off later, low ones at once.</p>
+        <p class="note">Buy {BATCH} of a kind to multiply its speed by {STEP}. Tap a kind for a ×{HERD} boost. Grains make dust. Pebbles make grains, and so on.</p>
       </Section>
 
-      <Section title="Spin" aside={turning ? 'turning, takes an hour or two' : 'steady'}>
+      <Section title="Spin" aside={turning ? 'shifting gradually' : 'steady'}>
         <div class="gathering-spin">
           <Slider label="Spin, from falling fast to packing tight" value={l.want} step={0.05} onInput={(v) => act(() => (l.want = v))()} />
           <i style={{ left: `calc(8px + (100% - 16px) * ${l.spin})` }} />
@@ -110,13 +110,13 @@ export function GatheringPanel() {
       </Section>
 
       {(auto > 0 || g.has('a.autoCollapse')) && (
-        <Section title="By itself">
+        <Section title="Automatic controls">
           {auto > 0 && (
             <Toggle on={l.autoBuy} set={(v) => act(() => (l.autoBuy = v))()} title="Gather" text={auto >= n ? 'Every kind is bought for you' : auto === 1 ? 'Grains are bought for you' : `The lowest ${auto} kinds are bought for you`} />
           )}
           {g.has('a.autoCollapse') && (
             <>
-              <Toggle on={l.autoCollapse} set={(v) => act(() => (l.autoCollapse = v))()} title="Collapse" text={`When its pace falls to ${pct(l.patience)} of its best`} />
+              <Toggle on={l.autoCollapse} set={(v) => act(() => (l.autoCollapse = v))()} title="Collapse" text={`When density gain falls to ${pct(l.patience)} of its peak`} />
               {l.autoCollapse && (
                 <div>
                   <Slider label="Patience before a collapse" value={1 - l.patience} min={0.01} max={0.3} onInput={(v) => act(() => (l.patience = 1 - v))()} />
@@ -153,7 +153,7 @@ function Curve({ l }: { l: GatheringState }) {
   const [cx, cy] = at(end, now).split(' ')
   return (
     <div class="gathering-curve">
-      <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Density an hour since the last collapse">
+      <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Density per hour since the last collapse">
         <path d={`M0 ${h - 4} L${line} L${cx} ${h - 4} Z`} fill="var(--tint)" opacity="0.14" />
         <path d={`M${line}`} fill="none" stroke="var(--tint)" stroke-width="1.8" stroke-linejoin="round" />
         <circle cx={cx} cy={cy} r="3.6" fill="var(--gold)" />

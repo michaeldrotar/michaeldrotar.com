@@ -53,9 +53,9 @@ export const courtScene = ((ctx) => {
   return {
     sim,
     get hint() {
-      if (ctx.place === 4) return ctx.touch ? 'Hold anywhere to pull the balls toward your finger. Gather the sparks.' : 'Hold the mouse to pull the balls toward it. Gather the sparks.'
-      if (ctx.place === 3) return 'Keep it going, both of you. Send the ball through the motes.'
-      if (ctx.place === 2) return 'Moving tires you. Set off early, and rest when you can.'
+      if (ctx.place === 4) return ctx.touch ? 'Hold a finger down to pull the balls through sparks.' : 'Click and hold to pull the balls through sparks.'
+      if (ctx.place === 3) return 'Keep the rally going. Aim for the drifting motes.'
+      if (ctx.place === 2) return 'Set off early. Stand still to catch your breath.'
       return ''
     },
     update(dt) {

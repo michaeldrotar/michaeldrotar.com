@@ -69,7 +69,7 @@ export function LoopPanel() {
           </div>
         </Section>
       ) : (
-        <p class="note">The ball goes round from the arrow. Tap a beat to choose what plays there. The dots inside show what each beat is worth.</p>
+        <p class="note">Start at the arrow and read clockwise. Tap a slot to choose a beat. Bigger dots mean more energy.</p>
       )}
       <Section title="Strengthen a beat" aside={`${num(l.tempo)} tempo · ${num(loopEngine.material!.rate(g, l) * g.pace() * 60)} a minute`}>
         {have.filter((b) => b !== 'mirror').map((b) => {
@@ -89,7 +89,7 @@ export function LoopPanel() {
           )
         })}
       </Section>
-      <Stat label="Tempo gathers faster" value={`+${Math.round((Object.values(l.level).reduce((a, b) => a + b, 0) * 0.012) / 0.05 * 100)}%`} hint="Every level of any beat helps" />
+      <Stat label="Tempo gain" value={`+${Math.round((Object.values(l.level).reduce((a, b) => a + b, 0) * 0.012) / 0.05 * 100)}%`} hint="Every beat you strengthen adds to this bonus" />
     </>
   )
 }

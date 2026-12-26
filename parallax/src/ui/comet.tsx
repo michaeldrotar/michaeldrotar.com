@@ -15,7 +15,7 @@ export function Comet() {
     <div class="veil" onClick={() => { app.view = null; redraw() }}>
       <div class="modal" onClick={(e) => e.stopPropagation()}>
         <h2>A comet has slowed down</h2>
-        <p class="note">Choose what it leaves you.{n > 1 ? ` ${n - 1} more ${n === 2 ? 'is' : 'are'} waiting behind it.` : ''} They wait for you, up to {Math.floor(g.stat('comets'))} at a time.</p>
+        <p class="note">Choose a gift.{n > 1 ? ` ${n - 1} more ${n === 2 ? 'comet is' : 'comets are'} waiting.` : ''} Up to {Math.floor(g.stat('comets'))} comets can wait for you.</p>
         {g.cometOffer().map((o) => (
           <button class="btn offer" onClick={() => take(o.id)}><b>{o.name}</b><span>{o.text}</span></button>
         ))}

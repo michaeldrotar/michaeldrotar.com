@@ -11,11 +11,11 @@ import type { StatName } from '../../data/stats'
 export type Part = 'tether' | 'lens' | 'disc' | 'jet' | 'clock'
 
 export const PARTS: Record<Part, { name: string; text: string }> = {
-  tether: { name: 'Tether', text: 'Holds you together, so you can stay deeper.' },
+  tether: { name: 'Tether', text: 'Resists the tide so you can orbit deeper.' },
   lens: { name: 'Lens', text: 'Gathers bent light. Best beside the bright ring.' },
-  disc: { name: 'Disc', text: 'Burns hotter anywhere, and stirs up the tide.' },
+  disc: { name: 'Disc', text: 'Raises output at any depth and strengthens the tide.' },
   jet: { name: 'Jet', text: 'Draws more spin out of the hole.' },
-  clock: { name: 'Clock', text: 'Stretches time further. Worth most deep down.' },
+  clock: { name: 'Clock', text: 'Stretches time most in deep orbits.' },
 }
 export const PART_IDS = Object.keys(PARTS) as Part[]
 
