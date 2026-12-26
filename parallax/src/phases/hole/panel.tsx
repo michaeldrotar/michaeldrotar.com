@@ -80,7 +80,7 @@ function Give() {
         </div>
         <p class="hole-quote">{CON[id].title}</p>
         <p class="note">
-          Its light goes out and its weight stays. Energy <b class={change.energy >= 1 ? 'good' : 'bad'}>{mult(change.energy)}</b>
+          Its light goes out. Its weight stays. Energy <b class={change.energy >= 1 ? 'good' : 'bad'}>{mult(change.energy)}</b>
           {lost.length > 0 && <>, {lost.join(', ')}</>}.
         </p>
         <Bar value={s.energy / cost} label="Energy towards the price" />
@@ -101,10 +101,10 @@ function Fall() {
   const left = g.s.dark.includes('white') ? Math.floor(g.stat('keep')) - g.s.keep.length : 0
   return (
     <div class="hole-fall">
-      <p>The sky is empty. There is one thing left to give.</p>
-      {left > 0 && <p class="note">You can still choose {left} {left === 1 ? 'constellation' : 'constellations'} in the sky to stay lit.</p>}
+      <p>Only one thing left to give.</p>
+      {left > 0 && <p class="note">You can still keep {left} more {left === 1 ? 'constellation' : 'constellations'} lit. Choose in the sky.</p>}
       <Button onClick={fall}>Fall</Button>
-      <p class="note">You wake at the beginning with <span class="price">{n} {n === 1 ? 'echo' : 'echoes'}</span>. This is not the end.</p>
+      <p class="note">You’ll wake in the dark with <span class="price">{n} {n === 1 ? 'echo' : 'echoes'}</span>.</p>
     </div>
   )
 }
@@ -124,7 +124,7 @@ function Depth({ l }: { l: HoleState }) {
   const now = kept(x.strain) / kept(l.strain)
   return (
     <Section title="Your orbit" aside={`time ${mult(x.stretch)}`}>
-      <p class="note">Deeper, time outside runs faster and the tide pulls harder.</p>
+      <p class="note">In a deeper orbit, time outside runs faster and the tide pulls harder.</p>
       <div>
         <svg class="hole-chart" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="Output and spin at every depth, once the orbit has settled">
           <path class="hole-spin" d={curve('spin')} />
@@ -136,8 +136,8 @@ function Depth({ l }: { l: HoleState }) {
         </div>
         <div class="hole-key"><span>far out</span><span><i />output</span><span><i class="spin" />spin</span><span>deepest</span></div>
       </div>
-      <Stat label="Worn by the tide" value={Math.abs(x.strain - l.strain) < 0.01 ? pct(l.strain) : `${pct(l.strain)}, settling at ${pct(x.strain)}`} hint="Wear takes output and spin away. It heals when you climb." />
-      <Stat label="Output from here" value={Math.abs(now - 1) < 0.005 ? 'settled' : `will go ${mult(now)}`} />
+      <Stat label="Worn by the tide" value={Math.abs(x.strain - l.strain) < 0.01 ? pct(l.strain) : `${pct(l.strain)}, settling at ${pct(x.strain)}`} hint="Wear reduces output and spin. Move outwards to recover." />
+      <Stat label="After settling" value={Math.abs(now - 1) < 0.005 ? 'settled' : `${mult(now)} current output`} />
       {canHold(g) && (
         <>
           <button type="button" class="hole-toggle" aria-pressed={l.hold} onClick={() => { l.hold = !l.hold; done() }}>
@@ -159,7 +159,7 @@ function Parts({ l }: { l: HoleState }) {
   const g = app.game
   const sci = g.s.settings.sci
   return (
-    <Section title="Built around it" aside={`${num(l.spin, sci)} spin, +${num(spinRate(g, l) * g.pace(), sci)}/s`}>
+    <Section title="Spend spin" aside={`${num(l.spin, sci)} spin, +${num(spinRate(g, l) * g.pace(), sci)}/s`}>
       <div>
         {PART_IDS.map((p) => {
           const c = partCost(l, p)
@@ -197,7 +197,7 @@ function Disc({ l }: { l: HoleState }) {
       <Bar value={l.fill} label="How full the disc is" />
       <p class="note">
         {l.flare.left > 0
-          ? `Burning: output ${mult(flareLift(l.flare.k))} for ${time(l.flare.left / pace)}, and the tide lets go a little. A good time to go deep.`
+          ? `Output ${mult(flareLift(l.flare.k))} for ${time(l.flare.left / pace)}. The tide eases while the disc burns. A good time to go deeper.`
           : 'It fills by itself. A full disc gives far more than a half-full one.'}
       </p>
       <div class="hole-wide">
@@ -206,7 +206,7 @@ function Disc({ l }: { l: HoleState }) {
         </Button>
       </div>
       <button type="button" class="hole-toggle" aria-pressed={l.loose} onClick={() => { l.loose = !l.loose; done() }}>
-        <span>Let it go by itself when full, for {pct(LOOSE)} of its worth</span> <b>{l.loose ? 'on' : 'off'}</b>
+        <span>Release automatically when full for {pct(LOOSE)} of the reward</span> <b>{l.loose ? 'on' : 'off'}</b>
       </button>
     </Section>
   )

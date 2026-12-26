@@ -169,7 +169,7 @@ export const holeScene: SceneFactory = (ctx: SceneCtx) => {
   }
 
   return {
-    hint: 'Pull back anywhere and let go, to throw light around the dark',
+    hint: 'Drag back and release to throw light around the dark.',
     enter() {
       off = ctx.game.on((e: GameEvent) => {
         if (e.type === 'swallow') swallow(e.id)

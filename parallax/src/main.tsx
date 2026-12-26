@@ -23,7 +23,7 @@ function start() {
   try {
     gfx = new Gfx(document.getElementById('view') as HTMLCanvasElement, document.getElementById('over') as HTMLCanvasElement)
   } catch {
-    ui.innerHTML = '<p style="position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:2rem">Parallax draws with WebGL 2, which this browser has switched off.</p>'
+    ui.innerHTML = '<p style="position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:2rem">Parallax couldn’t start. Check that WebGL 2 is enabled or try another browser.</p>'
     return
   }
   const saved = load()
@@ -56,7 +56,7 @@ function start() {
   navigator.locks?.request(app.dev ? 'parallax-dev' : 'parallax', { ifAvailable: true }, (lock) => {
     app.owner = !!lock
     if (!lock && !app.dev) {
-      app.warn = 'Open in another tab, so not saving here'
+      app.warn = 'Only the other tab is saving. Close it to play here.'
       redraw()
       // Pick up where the other tab left off, once it is closed.
       navigator.locks.request('parallax', () => location.reload())
@@ -65,9 +65,9 @@ function start() {
     return new Promise(() => {})
   })
   const save = () => {
-    if (app.owner) app.warn = store(game.s) ? (lost ? 'The picture was lost. Reload to get it back' : '') : 'This browser is not saving. Copy your code in Settings'
+    if (app.owner) app.warn = store(game.s) ? (lost ? 'Reload to restore the picture.' : '') : 'Can’t save here. Copy your code in Settings.'
   }
-  if (unread) toast('Your last save could not be read', 'It has been set aside, and a new game begins.')
+  if (unread) toast('Couldn’t read your last save', 'It’s been set aside. A new game has begun.')
   ;(app as any).save = save
   ;(app as any).erase = () => (app.owner = false)
 

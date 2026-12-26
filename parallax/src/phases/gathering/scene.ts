@@ -40,7 +40,7 @@ class Gathering implements Scene {
   private view: { s: number; x: number; y: number } | null = null
 
   constructor(private ctx: SceneCtx) {
-    this.hint = ctx.touch ? 'Drag around the ring and let go to drop. Two alike become one.' : 'Move around the ring and click to drop. Two alike become one.'
+    this.hint = ctx.touch ? 'Drag to aim. Let go to drop. Matching orbs merge.' : 'Move to aim. Click to drop. Matching orbs merge.'
     this.sim = kept ?? new GatherSim({ level: ctx.level, drop: ctx.game.stat('a.drop') })
     if (!kept) this.scatter()
     kept = this.sim

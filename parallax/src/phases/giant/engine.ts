@@ -42,10 +42,10 @@ export const ELEMENTS: { name: string; sign: string; color: RGB }[] = [
 export type UpId = 'mixing' | 'opacity' | 'convection' | 'wind' | 'pulse'
 export const UPS: Record<UpId, { name: string; text: string; base: number; grow: number; max?: number; shells?: number }> = {
   mixing: { name: 'Mixing', text: 'More fresh hydrogen reaches the first shell', base: 35, grow: 1.55 },
-  opacity: { name: 'Opacity', text: 'The star holds its light longer, and more of it counts', base: 90, grow: 1.55 },
+  opacity: { name: 'Opacity', text: 'The star holds its light longer, raising output', base: 90, grow: 1.55 },
   convection: { name: 'Convection', text: 'Dredging lifts more Metal', base: 60, grow: 1.6 },
-  wind: { name: 'Wind', text: 'Iron weighs less, and Metal drifts in by itself', base: 120, grow: 1.65 },
-  pulse: { name: 'Pulse', text: 'The star dredges by itself, as often as you like', base: 200000, grow: 1, max: 1, shells: 4 },
+  wind: { name: 'Wind', text: 'Iron weighs less and more Metal drifts in', base: 120, grow: 1.65 },
+  pulse: { name: 'Pulse', text: 'Choose how often the star dredges for you', base: 200000, grow: 1, max: 1, shells: 4 },
 }
 export const UP_IDS = Object.keys(UPS) as UpId[]
 

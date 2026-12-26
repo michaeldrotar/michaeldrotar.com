@@ -149,7 +149,7 @@ export const novaScene: SceneFactory = (ctx) => {
   const hand = (p: Pointer) => sim.hands[p.alt && p.touch ? 1 : 0]
 
   const scene: Scene = {
-    hint: 'Stroke the gas together, then let go. Enough of it becomes a star.',
+    hint: 'Sweep the gas into a knot. Let go to see if a star forms.',
     enter() {
       if (ctx.game.s.phase === 9 && ctx.game.s.phaseTau < 120) opening = 0
       else throwDebris(5, false)

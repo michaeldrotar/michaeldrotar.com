@@ -11,13 +11,13 @@ export type Beat = 'pulse' | 'quick' | 'split' | 'charge' | 'hush' | 'echo' | 'c
 export const BEATS: Record<Beat, { name: string; flag?: FlagName; text: string; color: [number, number, number] }> = {
   pulse: { name: 'Pulse', text: 'Worth three beats.', color: [0.35, 0.75, 1] },
   quick: { name: 'Quicken', text: 'Every beat after it is worth more.', color: [0.3, 1, 0.75] },
-  split: { name: 'Split', flag: 'l.split', text: 'Adds a ball. Every beat after it is played by one more.', color: [0.7, 0.45, 1] },
+  split: { name: 'Split', flag: 'l.split', text: 'More balls play the remaining beats.', color: [0.7, 0.45, 1] },
   charge: { name: 'Charge', flag: 'l.charge', text: 'Worth more for every beat since the last Charge.', color: [1, 0.72, 0.2] },
   hush: { name: 'Hush', flag: 'l.hush', text: 'Silent. The next beat is worth four times as much.', color: [0.35, 0.4, 0.65] },
-  echo: { name: 'Echo', flag: 'l.echo', text: 'Plays the beat before it again.', color: [0.5, 0.85, 0.9] },
-  chord: { name: 'Chord', flag: 'l.chord', text: 'Worth two beats, and more for each Chord directly beside it.', color: [1, 0.45, 0.55] },
-  mirror: { name: 'Mirror', flag: 'l.mirror', text: 'Becomes whatever sits across the ring.', color: [0.85, 0.9, 1] },
-  prism: { name: 'Prism', flag: 'l.prism', text: 'Raises the whole loop for every different beat in it.', color: [1, 0.55, 0.95] },
+  echo: { name: 'Echo', flag: 'l.echo', text: 'Repeats the previous beat.', color: [0.5, 0.85, 0.9] },
+  chord: { name: 'Chord', flag: 'l.chord', text: 'Worth two beats, plus a bonus for each Chord beside it.', color: [1, 0.45, 0.55] },
+  mirror: { name: 'Mirror', flag: 'l.mirror', text: 'Copies the beat opposite it.', color: [0.85, 0.9, 1] },
+  prism: { name: 'Prism', flag: 'l.prism', text: 'Each kind of beat makes the whole loop stronger.', color: [1, 0.55, 0.95] },
 }
 export const BEAT_IDS = Object.keys(BEATS) as Beat[]
 

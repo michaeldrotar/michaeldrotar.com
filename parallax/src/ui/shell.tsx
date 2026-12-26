@@ -60,7 +60,7 @@ export function Shell() {
           <div class="energy">{num(s.energy, sci)}</div>
           <div class="sub">
             <span>{num(g.rate() * (g.auto ? g.pace() : 1), sci)}/s</span>
-            {g.playRate > 1.5 && <span class="flow" title="Progress you are adding by playing">×{Math.round(1 + g.playRate)} by hand</span>}
+            {g.playRate > 1.5 && <span class="flow" title="Extra progress from playing">×{Math.round(1 + g.playRate)} by hand</span>}
           </div>
           {mat && <div class="sub mat">{num(mat.amount(x!.l), sci)} {mat.name.toLowerCase()}</div>}
           {gate && gate.ready && s.phase > 1 && (
@@ -79,7 +79,7 @@ export function Shell() {
       {awake && (
         <nav class="corner">
           {s.comet.n > 0 && (
-            <button class="icon comet" onClick={() => show('comet')} aria-label={`Comet waiting, ${s.comet.n}`}>
+            <button class="icon comet" onClick={() => show('comet')} aria-label={`Comets waiting, ${s.comet.n}`}>
               <I.Comet />
               {s.comet.n > 1 && <em>{s.comet.n}</em>}
             </button>
@@ -177,8 +177,8 @@ function Welcome() {
   return (
     <div class="veil" onClick={close}>
       <div class="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>{s.cycle > 1 ? 'Still dreaming' : 'It kept going without you'}</h2>
-        <p class="note">You were away for {time(a.real)}.</p>
+        <h2>{s.cycle > 1 ? 'Still dreaming' : 'While you were away'}</h2>
+        <p class="note">Time away · {time(a.real)}</p>
         <p class="haul">+{num(a.energy, s.settings.sci)} <small>energy</small></p>
         {a.hours > 0.1 && <p class="note">{a.hours.toFixed(1)} lost hours saved.</p>}
         <Button kind="main" onClick={close}>Continue</Button>

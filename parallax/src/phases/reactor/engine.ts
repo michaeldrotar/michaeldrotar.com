@@ -12,11 +12,11 @@ export type Mod = 'paddle' | 'accel' | 'splitter' | 'collector' | 'damper' | 'ca
 export const MODS: Record<Mod, { name: string; flag?: FlagName; text: string; level: string; color: [number, number, number] }> = {
   paddle: { name: 'Paddle', text: 'Holds the balls in.', level: 'containment', color: [0.25, 0.7, 1] },
   accel: { name: 'Accelerator', text: 'Makes every ball faster. Weaker beside another accelerator.', level: 'ball speed', color: [1, 0.3, 0.45] },
-  splitter: { name: 'Splitter', flag: 'r.splitter', text: 'More balls, and more pressure.', level: 'extra balls', color: [0.46, 0.36, 1] },
-  collector: { name: 'Collector', flag: 'r.collector', text: 'Multiplies the energy of both neighbours. Accelerators give it the most.', level: 'yield', color: [1, 0.8, 0.3] },
+  splitter: { name: 'Splitter', flag: 'r.splitter', text: 'Adds balls and raises pressure.', level: 'extra balls', color: [0.46, 0.36, 1] },
+  collector: { name: 'Collector', flag: 'r.collector', text: 'Boosts both neighbours’ energy. Best beside accelerators.', level: 'yield', color: [1, 0.8, 0.3] },
   damper: { name: 'Damper', flag: 'r.damper', text: 'Strengthens the paddles beside it.', level: 'bracing', color: [0.2, 0.9, 0.62] },
-  capacitor: { name: 'Capacitor', flag: 'r.capacitor', text: 'Gives back part of what escapes, so the ring can run hotter.', level: 'recovery', color: [0.85, 0.42, 1] },
-  resonator: { name: 'Resonator', flag: 'r.resonator', text: 'Acts as whatever sits across the ring. Several share the echo.', level: 'echo', color: [0.8, 0.88, 1] },
+  capacitor: { name: 'Capacitor', flag: 'r.capacitor', text: 'Recovers lost energy so you can drive the ring harder.', level: 'recovery', color: [0.85, 0.42, 1] },
+  resonator: { name: 'Resonator', flag: 'r.resonator', text: 'Copies the opposite module. More resonators share the effect.', level: 'echo', color: [0.8, 0.88, 1] },
 }
 export const MOD_IDS = Object.keys(MODS) as Mod[]
 

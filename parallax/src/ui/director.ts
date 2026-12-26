@@ -120,7 +120,7 @@ async function reborn(echoes: number) {
   app.host.go(1)
   free = performance.now() + 3000
   redraw()
-  setTimeout(() => toast(`${echoes} echoes`, 'You remember something. Look under the moon.'), 16000)
+  setTimeout(() => toast(`${echoes} echoes`, 'You remember something. Tap the moon.'), 16000)
   ;(app as any).save?.()
 }
 

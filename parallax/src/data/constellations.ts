@@ -33,10 +33,10 @@ export const CONSTELLATIONS: ConDef[] = [
   c('Cas', 2, 'gate.1', 0.12, 'A seat to wait in. A light to wait by.', 'energy*1.5', [
     'hit*1.5', 'ballSpeed*1.2', 'score*2', '!clean', 'hit*1.6',
   ]),
-  c('UMi', 2, 'gate.1', 0.2, 'The one that never moves, so the rest can.', 'energy*1.4; control+0.1', [
+  c('UMi', 2, 'gate.1', 0.2, 'One star holds still. The whole sky turns on it.', 'energy*1.4; control+0.1', [
     'size*1.2', 'control+0.2', '!read', 'control+0.2', 'size*1.2', 'read*1.8', 'control+0.2',
   ]),
-  c('Del', 2, 'Lyr', 0.35, 'Small, quick, and very sure.', 'energy*1.4; speed*1.25', [
+  c('Del', 2, 'Lyr', 0.35, 'A small leap clear of the water.', 'energy*1.4; speed*1.25', [
     'speed*1.25', '!lunge', 'stamina*1.35', 'recovery*1.4', 'lunge*1.5',
   ]),
 
@@ -51,7 +51,7 @@ export const CONSTELLATIONS: ConDef[] = [
   c('CrB', 3, 'Gem', 0.25, 'A crown for whoever keeps going.', 'energy*2', [
     'rallyCap*2', 'rallyPow*1.2', 'energy*1.3 x2', 'rallyCap*2', 'energy*1.05@rally', 'rallyKeep+0.2', 'rallyCap*2',
   ]),
-  c('Aql', 3, 'Cyg', 0.35, 'Carrying fire, and not for itself.', 'balls+1; energy*1.3', [
+  c('Aql', 3, 'Cyg', 0.35, 'It brings fire home in its claws.', 'balls+1; energy*1.3', [
     'hit*1.4 x2', 'speed*1.25', 'ballSpeed*1.12', 'stamina*1.5', 'clean*1.4', 'hit*1.5 x2', 'ballSpeed*1.12', 'energy*1.5 | rallyPow*1.5',
   ]),
 
@@ -60,14 +60,14 @@ export const CONSTELLATIONS: ConDef[] = [
     'energy*1.25 x2', 'l.tempo*1.15 x2', 'energy*1.3 x2', 'l.pow*1.15 x2', 'energy*1.06@cons', 'local*1.3', 'energy*1.3 x2', 'comet+0.1',
     'l.tempo*1.2', 'energy*1.5', 'local*1.3', 'energy*1.5 | active+0.2',
   ]),
-  c('Dra', 4, 'gate.3', 0.02, 'It coils so that the end can find the beginning.', 'l.slots+1; energy*1.5', [
+  c('Dra', 4, 'gate.3', 0.02, 'One more turn and its nose will touch its tail.', 'l.slots+1; energy*1.5', [
     'l.slots+1', '!l.split', 'l.slots+1', 'energy*1.25', '!l.charge', 'l.slots+1', '!l.hush', 'l.pow*1.2 x2', 'l.slots+1', '!l.echo',
     'l.slots+1', '!l.chord', 'l.slots+2', '!l.mirror', '!l.prism',
   ]),
-  c('Aur', 4, 'Boo', 0.15, 'Hands on the reins, then hands off them.', 'local*1.5; energy*1.5', [
+  c('Aur', 4, 'Boo', 0.15, 'The reins hang loose in your hands.', 'local*1.5; energy*1.5', [
     'local*1.25 x2', 'energy*1.25 x2', 'l.pow*1.2', 'local*1.3 x2', 'energy*1.01@stars', 'l.pow*1.2 x2', 'local*1.4', 'l.tempo*1.2', 'energy*1.5',
   ]),
-  c('Sge', 4, 'Dra', 0.25, 'It was never thrown. It was drawn.', 'active+0.08', [
+  c('Sge', 4, 'Dra', 0.25, 'The bow has let it go.', 'active+0.08', [
     'pull*1.4', 'spark*1.3', 'active+0.05', 'spark*1.3',
   ]),
 
@@ -76,13 +76,13 @@ export const CONSTELLATIONS: ConDef[] = [
     'r.balls+1', 'energy*1.3 x2', 'r.speed*1.15 x3', '!r.splitter', 'energy*1.3 x2', 'r.balls+1', 'r.speed*1.2 x2', 'energy*1.06@cons',
     'r.balls+2', 'energy*1.3 x2', 'r.speed*1.25', 'energy*1.5', 'r.balls+2', 'energy*1.5 | r.speed*1.3',
   ]),
-  c('Cep', 5, 'gate.4', 0.03, 'A house drawn by a child: four walls and a roof.', 'r.slots+1; energy*2', [
+  c('Cep', 5, 'gate.4', 0.03, 'A house the way a child draws one.', 'r.slots+1; energy*2', [
     'r.slots+1', '!r.collector', 'r.paddle*1.2 x2', 'r.slots+1', 'r.collect*1.25 x3', '!r.capacitor', 'r.slots+1', 'r.collect*1.3 x2', 'r.slots+1', '!r.resonator',
   ]),
-  c('Crt', 5, 'Cep', 0.12, 'Everything you pour in, it keeps.', 'r.paddle*1.5; energy*1.5', [
+  c('Crt', 5, 'Cep', 0.12, 'It keeps every drop.', 'r.paddle*1.5; energy*1.5', [
     'r.paddle*1.25 x3', '!r.damper', 'local*1.3 x2', 'r.paddle*1.3 x2', 'energy*1.3 x2', '!r.governor', 'local*1.4', 'r.paddle*1.4', 'energy*1.5',
   ]),
-  c('Ara', 5, 'Peg', 0.2, 'An altar, and smoke going up.', 'local*2', [
+  c('Ara', 5, 'Peg', 0.2, 'A thin line of smoke rises from the altar.', 'local*2', [
     'local*1.3 x3', 'energy*1.008@stars', 'gift+0.1', 'energy*1.3 x2', 'comet+0.1', 'local*1.3 x2', 'local*1.5',
   ]),
   c('Sct', 5, 'Crt', 0.35, 'For the ones that get away.', 'active+0.06; r.shield*1.25', [
@@ -108,7 +108,7 @@ export const CONSTELLATIONS: ConDef[] = [
   ]),
 
   // The Sphere
-  c('Sgr', 7, 'gate.6', 0, 'It aims at the middle of everything.', 'energy*6; d.collect*1.5', [
+  c('Sgr', 7, 'gate.6', 0, 'The arrow points to the heart of the galaxy.', 'energy*6; d.collect*1.5', [
     'd.collect*1.25 x3', '!d.mirrors', 'energy*1.3 x2', 'd.collect*1.25 x3', 'd.radius+1', 'd.mirror*1.25 x2', 'energy*1.3 x3', 'd.collect*1.3 x3',
     '!d.relay', 'energy*1.05@cons', 'd.mirror*1.3 x2', 'energy*1.35 x2', 'd.collect*1.3 x3', '!d.lens', 'd.mirror*1.3 x2', 'energy*1.4 x2',
     'd.collect*1.4 x2', 'd.radius+1', 'd.mirror*1.4 x2', 'd.collect*1.4 x2', 'energy*1.5 x2', 'd.collect*1.5 x2', 'energy*1.5 x2', 'd.mirror*1.5', 'energy*2 | d.collect*2',
@@ -128,11 +128,11 @@ export const CONSTELLATIONS: ConDef[] = [
   ]),
 
   // The Red Giant
-  c('Sco', 8, 'gate.7', 0, 'Red at the heart, and going slowly.', 'energy*8', [
+  c('Sco', 8, 'gate.7', 0, 'A slow red pulse at its heart.', 'energy*8', [
     'g.burn*1.25 x3', 'g.pressure+1 x2', 'energy*1.35 x2', 'g.shells+1', 'g.burn*1.3 x3', 'g.yield*1.3 x3', 'g.pressure+1 x2', 'energy*1.05@cons',
     'g.shells+1', 'g.yield*1.35 x3', 'g.burn*1.4 x2', 'g.shells+1', 'g.yield*1.5 x2', 'g.shells+1',
   ]),
-  c('Hya', 8, 'gate.7', 0.03, 'Cut one off. Two more begin.', 'g.dredge*2; energy*3', [
+  c('Hya', 8, 'gate.7', 0.03, 'Lose a head and two more grow.', 'g.dredge*2; energy*3', [
     'g.dredge*1.25 x3', 'energy*1.35 x2', 'local*1.3 x2', 'g.dredge*1.25 x3', 'g.iron*0.9 x2', 'energy*1.4 x2', 'g.pressure+1 x2', 'g.dredge*1.3 x2',
     'energy*1.005@stars', 'g.iron*0.88 x2', 'local*1.4 x2', 'g.pressure+2', 'energy*1.4 x2', 'g.dredge*1.4 x2', 'g.iron*0.85 x2', 'energy*1.5 x2', 'g.pressure+2', 'energy*2 | g.dredge*2',
   ]),
@@ -145,7 +145,7 @@ export const CONSTELLATIONS: ConDef[] = [
   c('CMi', 8, 'CMa', 0.45, 'The small one waits outside.', 'comets+1; energy*1.5', ['comet+0.15', 'gift+0.2']),
 
   // Supernova
-  c('Pav', 9, 'gate.8', 0, 'Open, all at once.', 'energy*5; n.waves+1', [
+  c('Pav', 9, 'gate.8', 0, 'The tail opens. A hundred eyes.', 'energy*5; n.waves+1', [
     'n.yield*1.3 x2', 'n.nebulae+2', 'energy*1.4 x2', 'n.waves+1', 'n.yield*1.35 x2', 'n.nebulae+2', 'energy*1.4 x2', 'n.yield*1.4 x2', 'n.nebulae+2', 'energy*2 | n.speed*1.4',
   ]),
   c('Vel', 9, 'gate.8', 0.05, 'Sails, and finally a wind.', 'n.speed*1.3; energy*2', [
@@ -166,12 +166,12 @@ export const CONSTELLATIONS: ConDef[] = [
   c('Crv', 10, 'Oph', 0.25, 'It remembers every face.', 'active+0.08; energy*2', [
     'h.photon+1', 'active+0.04', 'h.photon+1', 'energy*1.002@mastery', 'h.photon+1',
   ]),
-  c('Cru', 10, 'Ser', 0.4, 'The last way to tell which way is down.', 'h.mass*1.08', [
+  c('Cru', 10, 'Ser', 0.4, 'You still know which way is south.', 'h.mass*1.08', [
     'h.mass*1.03 x2', 'energy*1.5 x2', 'h.mass*1.04', 'energy*2',
   ]),
 
   // What only a second life can see. `at` runs across the whole life.
-  c('UMa', 2, 'dark.memory', 0.01, 'You could find the way from here with your eyes shut.', 'energy*2; pace*1.1', [
+  c('UMa', 2, 'dark.memory', 0.01, 'Your eyes are shut. You know the way.', 'energy*2; pace*1.1', [
     'speed*1.5; hit*2', 'energy*1.25', 'l.slots+1', 'energy*1.25', 'comet+0.1', 'r.slots+1', 'energy*1.3', 'local*1.25', 'pace*1.05', 'energy*1.05@cycle',
     'a.tiers+1', 'energy*1.3', 'gift+0.1', 'd.radius+1', 'energy*1.4', 'local*1.3', 'g.pressure+2', 'energy*1.4', 'n.waves+1', 'pace*1.08',
   ], 'memory'),
@@ -182,7 +182,7 @@ export const CONSTELLATIONS: ConDef[] = [
   c('Cet', 3, 'dark.tides', 0.04, 'It rises, and the water has nowhere to go.', 'tide*1.5; energy*2', [
     'tide*1.2', 'energy*1.25', 'tide*1.2', 'active+0.04', 'energy*1.3', 'tide*1.25', 'local*1.3', 'comet+0.1', 'energy*1.3', 'tide*1.25', 'active+0.05', 'energy*1.4', 'tide*1.3', 'pace*1.08',
   ], 'tides'),
-  c('Aqr', 3, 'dark.ascend', 0.05, 'Pouring, and never empty.', 'ascend+1; energy*2', [
+  c('Aqr', 3, 'dark.ascend', 0.05, 'The water pours on. The jar is still full.', 'ascend+1; energy*2', [
     'energy*1.25', 'ascend+1', 'energy*1.03@cons', 'local*1.3', 'energy*1.3', 'gift+0.1', 'ascend+1', 'energy*1.3', 'active+0.04', 'energy*1.03@cons', 'local*1.3', 'energy*1.4', 'ascend+1', 'pace*1.05', 'energy*1.5',
   ], 'ascend'),
   c('Hor', 3, 'dark.hours', 0.06, 'Every hour you were not here is still here.', 'hours*1.5; pace*1.1', [
@@ -192,7 +192,7 @@ export const CONSTELLATIONS: ConDef[] = [
     'companion*1.2', 'energy*1.3', 'local*1.3', 'companion*1.2', 'energy*1.3', 'active+0.04', 'companion*1.25', 'energy*1.4', 'gift+0.1', 'local*1.4', 'companion*1.25', 'energy*1.4',
     'comets+1', 'companion*1.3', 'energy*1.5', 'pace*1.06', 'energy*2 | companion*1.5',
   ], 'companion'),
-  c('Psc', 4, 'dark.filaments', 0.1, 'Two fish and the cord between them.', 'filaments+2; energy*3', [
+  c('Psc', 4, 'dark.filaments', 0.1, 'Each fish feels the other tug.', 'filaments+2; energy*3', [
     'filaments+1', 'filament*1.2', 'energy*1.3', 'filaments+1', 'filament*1.2', 'energy*1.02@filaments', 'filaments+1', 'local*1.3', 'filament*1.2', 'energy*1.3', 'filaments+1', 'energy*1.02@filaments',
     'filament*1.25', 'energy*1.4', 'filaments+1', 'active+0.04', 'filament*1.25', 'energy*1.4', 'filaments+1', 'pace*1.05', 'filament*1.3', 'energy*1.5',
   ], 'filaments'),
@@ -212,12 +212,12 @@ export interface GateDef {
 
 export const GATES: GateDef[] = [
   { to: 3, name: 'Stop counting', text: 'What if neither of you misses?', need: 2 },
-  { to: 4, name: 'Muscle memory', text: 'Your body knows this now. Let it.', need: 2 },
+  { to: 4, name: 'Muscle memory', text: 'Let go and see if the rally stops.', need: 2 },
   { to: 5, name: 'Close the ring', text: 'The others have heard the rhythm. Make room for them.', need: 2 },
-  { to: 6, name: 'Let them touch', text: 'So many, so fast, so close. Stop keeping them apart.', need: 3 },
+  { to: 6, name: 'Let them touch', text: 'Two balls brush past each other. Let them come closer.', need: 3 },
   { to: 7, name: 'Ignition', text: 'It is heavy enough. It only needs one more push.', need: 2 },
-  { to: 8, name: 'The last of the hydrogen', text: 'You have used everything it was given.', need: 3 },
-  { to: 9, name: 'Iron', text: 'It cannot hold itself up any more. Neither of you can stop this.', need: 3 },
+  { to: 8, name: 'The last of the hydrogen', text: 'It has used up the fuel it was born with.', need: 3 },
+  { to: 9, name: 'Iron', text: 'The star can no longer hold its own weight.', need: 3 },
   { to: 10, name: 'What is left', text: 'In the middle of all that light there is something that gives none back.', need: 2 },
 ]
 
@@ -232,12 +232,12 @@ export interface DarkStar {
 
 /** Bought with echoes. Each changes the rules and opens a constellation. */
 export const DARK_STARS: DarkStar[] = [
-  { id: 'memory', name: 'Déjà vu', cost: 1, con: 'UMa', text: 'The paddle plays by itself from the very first ball, and you can walk back into any place you remember.' },
-  { id: 'far', name: 'The far side', cost: 2, after: 'memory', con: 'Ori', text: 'Cross the court. From there you gather Shadow, which reflects any star you own and makes it stronger.' },
-  { id: 'tides', name: 'Tides', cost: 2, after: 'memory', con: 'Cet', text: 'A moon. High water lifts what happens without you, low water lifts what you do yourself, and you can hold it still.' },
-  { id: 'ascend', name: 'Ascendant', cost: 3, after: 'far', con: 'Aqr', text: 'Raise a finished constellation above the rest. Everything in it grows stronger.' },
-  { id: 'hours', name: 'Lost hours', cost: 3, after: 'tides', con: 'Hor', text: 'Time you spend away is also saved. Spend it whenever you like.' },
-  { id: 'companion', name: 'Companion', cost: 4, after: 'ascend', con: 'And', text: 'Bring one earlier phase along. It keeps working beside you and learns as it goes.' },
-  { id: 'filaments', name: 'Dark matter', cost: 5, after: 'hours', con: 'Psc', text: 'Tie finished constellations together. Longer threads are stronger, and threads may not cross.' },
-  { id: 'white', name: 'White hole', cost: 6, after: 'companion', con: 'Car', text: 'Some of what falls in comes out again. Choose constellations that stay lit, at their faintest, into the next life.' },
+  { id: 'memory', name: 'Déjà vu', cost: 1, con: 'UMa', text: 'The paddle can play on its own from the first ball. Revisit earlier phases and earn progress where you are now.' },
+  { id: 'far', name: 'The far side', cost: 2, after: 'memory', con: 'Ori', text: 'Cross the court to gather shadow. Spend it to strengthen lit stars that can be reflected.' },
+  { id: 'tides', name: 'Tides', cost: 2, after: 'memory', con: 'Cet', text: 'High tide speeds up time. Low tide rewards you for playing. You can hold either tide in place.' },
+  { id: 'ascend', name: 'Ascendant', cost: 3, after: 'far', con: 'Aqr', text: 'Raise a finished constellation to strengthen its bonuses.' },
+  { id: 'hours', name: 'Lost hours', cost: 3, after: 'tides', con: 'Hor', text: 'Save some of your time away. From The Loop onwards, spend it to move time ahead.' },
+  { id: 'companion', name: 'Companion', cost: 4, after: 'ascend', con: 'And', text: 'Take an earlier phase with you. Its bonus grows the longer you stay together.' },
+  { id: 'filaments', name: 'Dark matter', cost: 5, after: 'hours', con: 'Psc', text: 'Tie finished constellations together for more energy. Longer filaments give more. They cannot cross.' },
+  { id: 'white', name: 'White hole', cost: 6, after: 'companion', con: 'Car', text: 'Some of what falls in comes out again. Choose which constellations stay faintly lit in your next life.' },
 ]

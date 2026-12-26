@@ -205,7 +205,7 @@ export const giantScene: SceneFactory = (ctx: SceneCtx) => {
   return {
     /** For scripts that play. */
     breath: b,
-    hint: 'Hold to breathe in, let go to breathe out. Meet each ember with the edge of the star',
+    hint: 'Hold to breathe in. Release to breathe out. Touch the embers with the star’s rim.',
     update(dt) {
       t += dt
       b.o = opts()

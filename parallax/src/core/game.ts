@@ -28,13 +28,13 @@ export const neighbours = (con: string, i: number) => ADJ[con][i]
 
 /** Which phase each long-run companion helps, and with what. */
 export const COMPANIONS: Partial<Record<PhaseId, { stat: StatName; per: number; text: string }>> = {
-  2: { stat: 'active', per: 0.04, text: 'Plays along, so that playing yourself is worth more' },
-  4: { stat: 'local', per: 0.12, text: 'Keeps time for whatever you are building' },
-  5: { stat: 'energy', per: 0.06, text: 'Burns quietly in the corner' },
-  6: { stat: 'gift', per: 0.15, text: 'Pulls bigger gifts out of comets' },
-  7: { stat: 'energy', per: 0.05, text: 'Spares you what light it can' },
-  8: { stat: 'pace', per: 0.01, text: 'Breathes slowly, so that you need not' },
-  9: { stat: 'shadow', per: 0.2, text: 'Throws long shadows' },
+  2: { stat: 'active', per: 0.04, text: 'Plays beside you and increases your rewards for playing' },
+  4: { stat: 'local', per: 0.12, text: 'Keeps the beat and brings in more material' },
+  5: { stat: 'energy', per: 0.06, text: 'Burns quietly beside you for extra energy' },
+  6: { stat: 'gift', per: 0.15, text: 'Draws larger gifts from passing comets' },
+  7: { stat: 'energy', per: 0.05, text: 'Shares its light with you for extra energy' },
+  8: { stat: 'pace', per: 0.01, text: 'With each breath, time runs a little faster' },
+  9: { stat: 'shadow', per: 0.2, text: 'Casts a long shadow so you gather more of it' },
 }
 
 /** Rewards from playing are paid as seconds of progress. This many per second is an hour for a day. */
@@ -651,13 +651,13 @@ export class Game {
   filamentBlock(a: string, b: string): string | null {
     const s = this.s
     if (a === b) return 'Choose another constellation'
-    if (!this.finished.includes(a) || !this.finished.includes(b)) return 'Both must be finished'
-    if (s.filaments.some((f) => f.includes(a) && f.includes(b))) return 'Already tied'
+    if (!this.finished.includes(a) || !this.finished.includes(b)) return 'Finish both constellations first'
+    if (s.filaments.some((f) => f.includes(a) && f.includes(b))) return 'These two are already tied'
     if (s.filaments.length >= Math.floor(this.stat('filaments'))) return 'No filaments left'
-    for (const id of [a, b]) if (s.filaments.filter((f) => f.includes(id)).length >= 2) return `${SKY[id].name} already holds two`
+    for (const id of [a, b]) if (s.filaments.filter((f) => f.includes(id)).length >= 2) return `${SKY[id].name} already holds two filaments`
     for (const [p, q] of s.filaments) {
       if ([p, q].some((x) => x === a || x === b)) continue
-      if (cross(SKY[a], SKY[b], SKY[p], SKY[q])) return 'Filaments may not cross'
+      if (cross(SKY[a], SKY[b], SKY[p], SKY[q])) return 'That would cross another filament'
     }
     return null
   }
@@ -729,12 +729,12 @@ export class Game {
     const p = this.stat('gift')
     const h = p
     const list = [
-      { id: 'leap', name: 'A shortcut', text: `${fmtH(h)} of progress, now` },
+      { id: 'leap', name: 'A shortcut', text: `Advance by ${fmtH(h)} now` },
       { id: 'rush', name: 'A tailwind', text: `Time runs three times as fast for ${fmtH(0.5 * p)}` },
       { id: 'play', name: 'A spark', text: `Playing earns double for ${fmtH(0.5 * p)}` },
       { id: 'star', name: 'A closer star', text: `The next star costs ${Math.round(Math.min(0.75, 0.35 * p) * 100)}% less` },
     ]
-    return this.auto ? list : list.filter((g) => g.id !== 'leap' && g.id !== 'rush').concat({ id: 'burst', name: 'A flare', text: 'Ten minutes of energy, now' })
+    return this.auto ? list : list.filter((g) => g.id !== 'leap' && g.id !== 'rush').concat({ id: 'burst', name: 'A flare', text: 'Gain ten minutes’ worth of energy now' })
   }
 
   /** Three gifts to choose from for the comet that is waiting. */
@@ -777,7 +777,7 @@ export class Game {
   }
 }
 
-const fmtH = (h: number) => (h < 1 ? `${Math.round(h * 60)} minutes` : `${Math.round(h * 10) / 10} hours`)
+const fmtH = (h: number) => (h < 1 ? `${Math.round(h * 60)}m` : `${Math.round(h * 10) / 10}h`)
 
 type P = { x: number; y: number }
 function cross(a: P, b: P, c: P, d: P) {
