@@ -93,7 +93,7 @@ export const STATS = {
   ascend: d('Ascendant constellations', 0),
   filaments: d('Filaments', 0),
   filament: d('Filament strength'),
-  hours: d('Lost hours kept', 1),
+  hours: d('Extra time saved', 1),
   companion: d('Bond with your companion'),
   keep: d('Constellations that stay lit', 0),
   echo: d('Echoes at the end'),

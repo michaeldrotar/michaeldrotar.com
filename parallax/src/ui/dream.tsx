@@ -56,15 +56,6 @@ export function Dream() {
             {s.tideHold.ready > now && !held && <p class="note">You can hold it again in {time((s.tideHold.ready - now) / 1000)}.</p>}
           </Section>
         )}
-        {own('hours') && (
-          <Section title="Lost hours" aside={`${s.hours.toFixed(1)} saved`}>
-            <p class="note">Some of your time away gathers here. Spend it from The Loop onwards. It goes further when time runs fast.</p>
-            <div class="wrap">
-              {[1, 6, 24].filter((h) => s.hours >= h).map((h) => <Button onClick={() => { g.spendHours(h); redraw() }}>Spend {h}h</Button>)}
-              <Button disabled={!g.auto || s.hours < 0.05} onClick={() => { g.spendHours(s.hours); redraw() }}>Spend all</Button>
-            </div>
-          </Section>
-        )}
         {own('companion') && (
           <Section title="Companion" aside={s.companion ? `bond ${g.bond(s.companion).toFixed(1)}` : 'none'}>
             <div class="wrap">

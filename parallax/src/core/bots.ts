@@ -46,5 +46,4 @@ export function dreamBot(g: Game, most = 0.25) {
       if (best) g.reflect(best)
     }
   }
-  if (s.hours >= 1) g.spendHours(s.hours)
 }

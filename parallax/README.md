@@ -1,6 +1,6 @@
 # Parallax
 
-An idle game that starts as Pong in the dark and takes about a year to reach what comes after a star. It runs in the browser on desktop and phone, and keeps going while it is closed.
+An idle game that starts as Pong in the dark and takes about a year to reach what comes after a star. It runs in the browser on desktop and phone, and saves up the time it is closed for the player to spend.
 
 ## Run
 
@@ -41,6 +41,8 @@ Then the player falls in and wakes in the dark, with echoes to spend on dark sta
 Energy per second is the phase's base price × the energy stat × the output of the phase's engine. Playing pays in seconds of progress, so an hour of good play is worth about a day away in every phase.
 
 Prices are generated. `npm run balance` has a reference player live through five lives on the schedule in [`scripts/balance.ts`](scripts/balance.ts), and prices each star at what the player holds when it is due. Run it after changing stars or engines, then check it with `npm run pacing`, which plays the game as four kinds of people. `npm run pacing -- opening` does the same for the time at the paddle.
+
+From The Loop on, time away is saved in full and never runs out. Spending it runs the game forward until the next star is within reach, so stars lit along the way count for the rest of it.
 
 Feats, in [`src/data/feats.ts`](src/data/feats.ts), are goals for playing by hand. Each adds 10% to all energy in its own phase only. Some stars offer a choice of two bonuses, called star powers in the game, and both stay useful in later phases.
 

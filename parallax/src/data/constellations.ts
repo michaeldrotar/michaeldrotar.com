@@ -214,7 +214,7 @@ export interface GateDef {
 
 export const GATES: GateDef[] = [
   { to: 3, name: 'Stop counting', gives: 'You and the Other play together. Longer rallies earn more energy.', text: 'What if neither of you misses?', need: 2 },
-  { to: 4, name: 'Muscle memory', gives: 'Your paddle plays on its own. Every hit earns energy, even while you’re away.', text: 'Let go and see if the rally stops.', need: 2 },
+  { to: 4, name: 'Muscle memory', gives: 'Your paddle plays on its own. Every hit earns energy, and time away is saved for you to spend.', text: 'Let go and see if the rally stops.', need: 2 },
   { to: 5, name: 'Close the ring', gives: 'The court curls into a ring. Fit it with paddles and other modules.', text: 'The others have heard the rhythm. Make room for them.', need: 2 },
   { to: 6, name: 'Let them touch', gives: 'The balls merge. You gather matter around a core.', text: 'Two balls brush past each other. Let them come closer.', need: 3 },
   { to: 7, name: 'Ignition', gives: 'The core becomes a star, and you build a shell around it.', text: 'It is heavy enough. It only needs one more push.', need: 2 },
@@ -238,7 +238,7 @@ export const DARK_STARS: DarkStar[] = [
   { id: 'far', name: 'The far side', cost: 2, after: 'memory', con: 'Ori', text: 'Cross the court to gather shadow. Spend it to strengthen lit stars that can be reflected.' },
   { id: 'tides', name: 'Tides', cost: 2, after: 'memory', con: 'Cet', text: 'High tide speeds up time. Low tide rewards you for playing. You can hold either tide in place.' },
   { id: 'ascend', name: 'Ascendant', cost: 3, after: 'far', con: 'Aqr', text: 'Raise a finished constellation to strengthen its bonuses.' },
-  { id: 'hours', name: 'Lost hours', cost: 3, after: 'tides', con: 'Hor', text: 'Save some of your time away. From The Loop onwards, spend it to move time ahead.' },
+  { id: 'hours', name: 'Lost hours', cost: 3, after: 'tides', con: 'Hor', text: 'From The Loop on, each hour away saves more than an hour.' },
   { id: 'companion', name: 'Companion', cost: 4, after: 'ascend', con: 'And', text: 'Take an earlier phase with you. Its bonus grows the longer you stay together.' },
   { id: 'filaments', name: 'Dark matter', cost: 5, after: 'hours', con: 'Psc', text: 'Tie finished constellations together for more energy. Longer filaments give more. They cannot cross.' },
   { id: 'white', name: 'White hole', cost: 6, after: 'companion', con: 'Car', text: 'Some of what falls in comes out again. Choose which constellations stay faintly lit in your next life.' },

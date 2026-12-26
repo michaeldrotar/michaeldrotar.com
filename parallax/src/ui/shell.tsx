@@ -12,6 +12,7 @@ import { Dream } from './dream'
 import { Feats } from './feats'
 import { Guide } from './guide'
 import { Journal } from './journal'
+import { SavedTime, spendSaved } from './saved'
 import { Settings } from './settings'
 import { SkyView } from './skyview'
 import { Button } from './kit'
@@ -71,7 +72,7 @@ export function Shell() {
     }, 1000)
     return () => clearInterval(t)
   }, [s.phase, g])
-  app.host.covered = (!!app.view && app.view !== 'panel') || (app.away?.real ?? 0) > 300
+  app.host.covered = (!!app.view && app.view !== 'panel') || !!app.away
   // While playing, the feat that is closest.
   const feat = g.playRate > 1.5 ? g.feats().filter((f) => f.have < f.goal).sort((a, b) => b.have / b.goal - a.have / a.goal)[0] : null
   const forks = g.forks().length
@@ -132,6 +133,7 @@ export function Shell() {
         <nav class="dock">
           {(g.conOpen('Lyr') || s.phase > 1) && sky()}
           {Panel && <button class={`big ${open ? 'on' : ''}`} aria-expanded={open} onClick={() => show('panel')}><I.Ring /> {info.panelName} <kbd>R</kbd></button>}
+          <SavedTime />
         </nav>
       )}
       {app.place !== s.phase && !app.sky && <button class="big return" onClick={() => visit(s.phase)}><I.Back /> Back to {info.name}</button>}
@@ -140,6 +142,7 @@ export function Shell() {
           <header>
             <h2>{info.name}</h2>
             <span class="row">
+              <SavedTime />
               {sky()}
               <Button kind="quiet" label="Close" onClick={() => show(null)}><I.Close /></Button>
             </span>
@@ -154,7 +157,7 @@ export function Shell() {
       {app.view === 'guide' && <Guide />}
       {app.view === 'build' && <Build />}
       {app.view === 'comet' && <Comet />}
-      {app.away && app.away.real > 300 && <Welcome />}
+      {app.away && <Welcome />}
       <Line />
       <Hint />
       <Toast />
@@ -214,10 +217,20 @@ function Welcome() {
     <div class="veil" onClick={close}>
       <div class="modal" onClick={(e) => e.stopPropagation()}>
         <h2>{s.cycle > 1 ? 'Still dreaming' : 'While you were away'}</h2>
-        <p class="note">Time away · {time(a.real)}</p>
-        <p class="haul">+{num(a.energy, s.settings.sci)} <small>energy</small></p>
-        {a.hours > 0.1 && <p class="note">{a.hours.toFixed(1)} lost hours saved.</p>}
-        <Button kind="main" onClick={close}>Continue</Button>
+        {a.saved > 0 ? (
+          <>
+            <p class="haul">+{time(a.saved)} <small>saved</small></p>
+            <p class="note">Time runs ahead until a new star is within reach. Press again to stop early.</p>
+            <Button kind="main" onClick={() => { close(); spendSaved() }}><I.Forward /> Run to the next star <kbd>T</kbd></Button>
+            <Button onClick={close}>Keep it for later</Button>
+          </>
+        ) : (
+          <>
+            <p class="note">Time away · {time(a.real)}</p>
+            <p class="haul">+{num(a.energy, s.settings.sci)} <small>energy</small></p>
+            <Button kind="main" onClick={close}>Continue</Button>
+          </>
+        )}
       </div>
     </div>
   )

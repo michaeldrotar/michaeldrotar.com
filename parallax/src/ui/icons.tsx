@@ -15,4 +15,6 @@ export const Plus = () => <S d="M12 6v12M6 12h12" />
 export const Minus = () => <S d="M6 12h12" />
 export const Fit = () => <S d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15" />
 export const Fork = () => <S d="M12 20v-6M12 14L6.5 8.5V4M12 14l5.5-5.5V4" />
+export const Forward = () => <S d="M4.5 6l7 6-7 6zM12.5 6l7 6-7 6z" />
+export const Pause = () => <S d="M8.5 6v12M15.5 6v12" />
 export const Back = () => <S d="M15 5l-7 7 7 7" />

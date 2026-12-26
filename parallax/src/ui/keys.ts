@@ -1,5 +1,6 @@
 import { PANELS } from '../phases'
 import { app, redraw, show, toggleSky } from './app'
+import { hasSaved, spendSaved } from './saved'
 import { skyKey } from './skyview'
 
 const awake = () => app.game.s.phase > 1 || (app.game.s.count.hits ?? 0) >= 2
@@ -8,6 +9,7 @@ const awake = () => app.game.s.phase > 1 || (app.game.s.count.hits ?? 0) >= 2
 export const HOTKEYS: { code: string; key: string; name: string; on: () => boolean; go: () => void }[] = [
   { code: 'KeyE', key: 'E', name: 'Sky', on: () => app.game.conOpen('Lyr') || app.game.s.phase > 1, go: toggleSky },
   { code: 'KeyR', key: 'R', name: 'Panel', on: () => !!PANELS[app.game.s.phase], go: () => { show('panel'); if (app.view === 'panel') focusFirst('.panel .body') } },
+  { code: 'KeyT', key: 'T', name: 'Spend saved time', on: hasSaved, go: () => { app.away = null; spendSaved() } },
   { code: 'KeyP', key: 'P', name: 'Star powers', on: () => app.game.forks().length > 0, go: () => show('build') },
   { code: 'KeyC', key: 'C', name: 'Comets', on: () => app.game.s.comet.n > 0, go: () => show('comet') },
   { code: 'KeyJ', key: 'J', name: 'Journal', on: awake, go: () => show('journal') },
@@ -71,7 +73,7 @@ export function press(e: KeyboardEvent): boolean {
   }
   if (typing || app.hush) return false
   const hot = HOTKEYS.find((h) => h.code === e.code)
-  if (hot && hot.on() && !app.away) {
+  if (hot && hot.on() && (!app.away || hot.key === 'T')) {
     if (!e.repeat) hot.go()
     return true
   }
