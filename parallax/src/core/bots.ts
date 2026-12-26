@@ -1,5 +1,4 @@
 import { CONSTELLATIONS } from '../data/constellations'
-import { parse } from './effects'
 import { SKY, type Game } from './game'
 
 /**
@@ -33,15 +32,20 @@ export function dreamBot(g: Game, most = 0.25) {
     }
     if (s.shadow >= g.reflectCost() && s.reflected.length < 14 * most) {
       let best = ''
-      let top = 1
+      let top = g.rate()
       for (const c of CONSTELLATIONS)
-        c.fx.forEach((f, i) => {
+        if (c.phase === s.phase || c.dream) c.fx.forEach((_, i) => {
           const id = `${c.id}.${i}`
-          if (!g.rank(id) || s.reflected.includes(id)) return
-          for (const e of parse(f).options[0]) if ('stat' in e && e.stat === 'energy' && !e.per && e.v ** g.rank(id) > top) {
-            top = e.v ** g.rank(id)
+          if (!g.rank(id) || s.reflected.includes(id) || !g.reflectable(id)) return
+          // See what it would do, then put it back.
+          s.reflected.push(id)
+          g.touch()
+          if (g.rate() > top) {
+            top = g.rate()
             best = id
           }
+          s.reflected.pop()
+          g.touch()
         })
       if (best) g.reflect(best)
     }

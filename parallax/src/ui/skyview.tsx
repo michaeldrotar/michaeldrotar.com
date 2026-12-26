@@ -12,7 +12,7 @@ import { app, redraw, show, useLive, wide, zoom } from './app'
 import { toast } from './director'
 import * as I from './icons'
 import { Button } from './kit'
-import { SavedTime } from './saved'
+import { hasSaved, SavedTime, spendSaved } from './saved'
 import { SkyMap, type Pick } from './sky'
 
 let map: SkyMap | null = null
@@ -24,6 +24,8 @@ const ui = {
   /** The list of constellations. Beside the map where there is room, over it where there is not. */
   chart: innerWidth >= 900,
   haul: null as Haul | null,
+  /** Every star within reach, side by side. */
+  offer: false,
   /** A constellation waiting for another to be tied to. */
   tie: null as string | null,
 }
@@ -48,12 +50,23 @@ function able(p: Pick): boolean {
   const gate = g.gate()
   return !!gate?.ready && g.s.energy >= gate.cost
 }
-/** Select something within reach, so that one more press lights it. */
-export function pointNext() {
+/** Lay out everything the player could light or save for. */
+export function offer(on = true) {
   ui.haul = null
-  skyMap().next()
+  ui.offer = on
+  if (on) skyMap().select(null)
+  redraw()
+}
+/** The price of what is selected in the sky, if it is still out of reach. */
+export function aimed(): number | undefined {
+  const p = app.sky ? skyMap().picked : null
+  const g = app.game
+  if (!p || p.kind === 'dark') return
+  const goal = g.goals().find((x) => x.kind === p.kind && (x.kind === 'gate' || (p.kind === 'star' && x.con === p.con && x.i === p.i)))
+  return goal && goal.cost > g.s.energy ? goal.cost : undefined
 }
 function takeAll() {
+  ui.offer = false
   ui.haul = lightAll(app.game)
   if (!ui.haul.stars.length) ui.haul = null
   redraw()
@@ -78,6 +91,7 @@ export function skyKey(e: KeyboardEvent): boolean {
   if (way) m.step(...way)
   else if (e.code === 'Escape') {
     if (ui.haul) ui.haul = null
+    else if (ui.offer) ui.offer = false
     else if (ui.tie) ui.tie = null
     else return false
     redraw()
@@ -85,7 +99,7 @@ export function skyKey(e: KeyboardEvent): boolean {
     // Holding or hammering the key lights star after star, but a gate deserves a moment.
     if (p && able(p)) (p.kind === 'gate' && (e.repeat || performance.now() - pickedAt < 700)) || act(p)
     else m.next()
-  } else if (e.code === 'KeyN') m.next()
+  } else if (e.code === 'KeyN') offer(!ui.offer)
   else if (e.code === 'KeyF') takeAll()
   else if (e.code === 'KeyL') toggleChart()
   else if (e.code === 'Equal' || e.code === 'NumpadAdd') m.nearer(1.4)
@@ -120,6 +134,7 @@ export function SkyView() {
         else g.tie(ui.tie, p.con)
         ui.tie = null
       }
+      if (p) ui.offer = false
       setPick(p)
     }
     m.onHover = redraw
@@ -129,11 +144,12 @@ export function SkyView() {
       app.host.overlay = null
       m.hover = null
       ui.haul = ui.tie = null
+      ui.offer = false
     }
   }, [])
   const side = wide()
   const big = innerWidth >= 900
-  const card = !!pick || !!haul
+  const card = !!pick || !!haul || ui.offer
   m.inset = {
     left: ui.chart && big ? 268 * zoom() : 0,
     right: side && card ? Math.min(380, innerWidth * 0.48) * zoom() : 0,
@@ -142,8 +158,7 @@ export function SkyView() {
   const can = g.affordable()
   const gate = g.gate()
   const near = can.length + (gate?.ready && s.energy >= gate.cost ? 1 : 0)
-  const next = near ? null : g.nearest()
-  const wantsNext = g.starCount > 0
+  const begun = g.starCount > 0
 
   return (
     <div class="sky" style={{ '--shift': `${(m.inset.left - m.inset.right) / 2 / zoom()}px` }}>
@@ -153,25 +168,23 @@ export function SkyView() {
           <b class="price">{num(s.energy, s.settings.sci)}</b>
           <span class="note"> {num(g.rate() * (g.auto ? g.pace() : 1), s.settings.sci)}/s{s.cycle > 1 ? ` · ${s.echoes} ${s.echoes === 1 ? 'echo' : 'echoes'}` : ''}</span>
         </div>
-        {wantsNext && <Button kind="quiet" onClick={toggleChart} label="List of constellations" title="List (L)" on={ui.chart}><I.List /></Button>}
+        {begun && <Button kind="quiet" onClick={toggleChart} label="List of constellations" title="List (L)" on={ui.chart}><I.List /></Button>}
       </header>
       <div class="sky-zoom">
         <Button kind="quiet" onClick={() => m.nearer(1 / 1.4)} label="Zoom out" title="Zoom out (−)"><I.Minus /></Button>
         <Button kind="quiet" onClick={() => m.nearer(1.4)} label="Zoom in" title="Zoom in (+)"><I.Plus /></Button>
         <Button kind="quiet" onClick={() => m.frame()} label="Show everything within reach" title="Show everything within reach (0)"><I.Fit /></Button>
       </div>
-      {ui.chart && wantsNext && <Chart at={pick?.kind === 'star' ? pick.con : pick?.kind ?? ''} go={(f) => { ui.haul = null; if (!big) ui.chart = false; f(); redraw() }} />}
+      {ui.chart && begun && <Chart at={pick?.kind === 'star' ? pick.con : pick?.kind ?? ''} go={(f) => { ui.haul = null; ui.offer = false; if (!big) ui.chart = false; f(); redraw() }} />}
       {tie && <p class="hint sky-hint">Tie a finished constellation to {SKY[tie].name}. <Button kind="quiet" onClick={() => { ui.tie = null; redraw() }}>Cancel</Button></p>}
-      {haul ? <HaulCard haul={haul} at={pick} /> : pick ? (
+      {haul ? <HaulCard haul={haul} at={pick} /> : ui.offer ? <Offer /> : pick ? (
         <Card pick={pick} act={() => act(pick)} close={() => m.select(null)} tie={(id) => { ui.tie = id; redraw() }} />
       ) : (
         g.starCount === 0 && !tie && <p class="hint sky-hint">Touch the light.</p>
       )}
       {m.hover && !(pick && JSON.stringify(pick) === JSON.stringify(m.hover.pick)) && <Tip {...m.hover} />}
       <div class={`sky-tools ${card ? 'with-card' : ''}`}>
-        {wantsNext && (near || !next ? <Button onClick={() => m.next()} disabled={!near}>{near ? <>Next · {near} ready <kbd>N</kbd></> : 'All lit here'}</Button> : (
-          <Button onClick={() => m.select(next, true)}>Next · {next.kind === 'gate' ? g.gate()!.name : SKY[next.con].stars[next.i].name}, {soon(g.wait(next.cost))}</Button>
-        ))}
+        {begun && <Button on={ui.offer} onClick={() => offer(!ui.offer)} title="Compare every star you could light next (N)">Choices{near > 0 && ` · ${near} ready`} <kbd>N</kbd></Button>}
         <SavedTime />
         {can.length >= 2 && <Button onClick={takeAll} title="Light or brighten stars, cheapest first">Light all I can <kbd>F</kbd></Button>}
       </div>
@@ -253,6 +266,37 @@ const effects = (id: string) => {
   return (own ? [own] : fx.options).map((o) => o.map((e) => describe(e)).join(', ')).join(' or ')
 }
 
+const bonus = (con: string) => parse(CON[con].bonus).options[0].map((e) => describe(e)).join(', ')
+
+/** Everything that could be lit next, by constellation: what each star does, what it costs, and what finishing the figure brings. */
+function Offer() {
+  const g = app.game
+  const sci = g.s.settings.sci
+  const goals = g.goals()
+  const gate = goals.find((x) => x.kind === 'gate')
+  const stars = goals.filter((x) => x.kind === 'star')
+  const cons = [...new Set(stars.map((x) => x.con))]
+  const price = (cost: number) => <em class={g.s.energy >= cost ? 'can' : ''}>{num(cost, sci)}{g.s.energy < cost && g.rate() > 0 && <small>{soon(g.wait(cost))}</small>}</em>
+  return (
+    <div class="sky-card offer">
+      <CardHead title="Choices" sub="Select a star to light it or save for it" close={() => offer(false)} />
+      {gate && (
+        <button class="chart-row" onClick={() => skyMap().select({ kind: 'gate' }, true)}><span>{g.gate()!.name}<small>Gate</small></span>{price(gate.cost)}</button>
+      )}
+      {!goals.length && <p class="note">Nothing left to light here.</p>}
+      {cons.map((con) => (
+        <section key={con}>
+          <h3>{g.finished.includes(con) ? SKY[con].name : ABOUT[con]}<small>{lit(con)} of {CON[con].fx.length} lit</small></h3>
+          {!g.finished.includes(con) && <p class="note">Light all · {bonus(con)}</p>}
+          {stars.filter((x) => x.con === con).sort((a, b) => a.cost - b.cost).map((x) => (
+            <button key={x.i} class="chart-row" onClick={() => skyMap().select({ kind: 'star', con, i: x.i }, true)}><span>{effects(`${con}.${x.i}`)}</span>{price(x.cost)}</button>
+          ))}
+        </section>
+      ))}
+    </div>
+  )
+}
+
 /** Everything one press has just lit. */
 function HaulCard({ haul, at }: { haul: Haul; at: Pick | null }) {
   const g = app.game
@@ -261,7 +305,7 @@ function HaulCard({ haul, at }: { haul: Haul; at: Pick | null }) {
     <div class="sky-card">
       <CardHead title={`${haul.stars.length} ${haul.stars.length === 1 ? 'star' : 'stars'} lit or brightened`} sub={`${n} ${n === 1 ? 'upgrade' : 'upgrades'}`} close={() => { ui.haul = null; redraw() }} />
       {haul.flags.map((f) => <p key={f} class="new">{FLAGS[f]}</p>)}
-      {haul.cons.map((c) => <p key={c}><b class="price">{SKY[c].name}</b> is complete. {parse(CON[c].bonus).options[0].map((e) => describe(e)).join(', ')}</p>)}
+      {haul.cons.map((c) => <p key={c}><b class="price">{SKY[c].name}</b> is complete. {bonus(c)}</p>)}
       {haul.stars.some((x) => g.forks().includes(x.id)) && <Button onClick={() => show('build')}><I.Fork /> Star powers · new choice <kbd>P</kbd></Button>}
       {haul.stats.length > 0 && <div>{haul.stats.map((x) => <div class="stat" key={x.label}><span>{x.label}</span><b class="good">{x.change}</b></div>)}</div>}
       <details open={haul.stars.length <= 6}>
@@ -306,6 +350,7 @@ function Card({ pick, act, close, tie }: { pick: Pick; act: () => void; close: (
           <>
             <Price cost={gate.cost} />
             <Button kind="main" disabled={s.energy < gate.cost} onClick={act}>{gate.name} <kbd>Enter</kbd></Button>
+            <Skip />
           </>
         )}
       </div>
@@ -363,12 +408,14 @@ function Card({ pick, act, close, tie }: { pick: Pick; act: () => void; close: (
         <>
           <Price cost={cost} />
           <Button kind="main" disabled={!g.canBuy(id)} onClick={act}>{rank ? 'Brighten' : 'Light'} <kbd>Enter</kbd></Button>
+          <Skip />
         </>
       )}
+      {knows && !whole && !gone && !g.asleep(pick.con) && <p class="note">Light all {con.fx.length} · {bonus(pick.con)}</p>}
       {whole && !gone && (
         <div class="whole">
           <p class="story">{con.title}</p>
-          <p class="good">{parse(con.bonus).options[0].map((e) => describe(e)).join(', ')}</p>
+          <p class="good">{bonus(pick.con)}</p>
         </div>
       )}
       <div class="wrap">
@@ -397,6 +444,14 @@ function Card({ pick, act, close, tie }: { pick: Pick; act: () => void; close: (
       )}
     </div>
   )
+}
+
+/** Spend saved time on what is selected. */
+function Skip() {
+  const g = app.game
+  const to = aimed()
+  if (!to || !hasSaved()) return null
+  return <Button onClick={spendSaved}>Skip ahead {time(Math.min(g.s.saved, g.until(to)))} <kbd>T</kbd></Button>
 }
 
 function CardHead({ title, sub, close }: { title: string; sub: string; close: () => void }) {

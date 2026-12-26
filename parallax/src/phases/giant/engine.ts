@@ -64,7 +64,8 @@ const SINK = 0.04
 /** What a dredge leaves behind. */
 const LEAVE = 0.1
 /** The star has to settle before a dredge finds layers to lift. */
-export const SETTLE = 6 * HOUR
+const SETTLE = 6 * HOUR
+export const settling = (g: Game) => SETTLE * g.stat('g.settle')
 
 export const shells = (g: Game) => Math.min(6, Math.floor(g.stat('g.shells')))
 export const points = (g: Game) => Math.floor(g.stat('g.pressure'))
@@ -74,7 +75,8 @@ export const spare = (g: Game, l: GiantState) => points(g) - l.p.reduce((a, b) =
 export function room(g: Game, l: GiantState, p = l.p): number[] {
   const n = shells(g)
   const burn = g.stat('g.burn')
-  return p.map((q, k) => (k < n && q > 0 ? EASE[k] * q ** 0.7 * burn * LEVEL ** l.shell[k] : 0))
+  const most = p.indexOf(Math.max(...p))
+  return p.map((q, k) => (k < n && q > 0 ? EASE[k] * q ** 0.7 * burn * LEVEL ** l.shell[k] * (k === most ? g.stat('g.focus') : 1) : 0))
 }
 /** Hydrogen reaching the first shell. It never runs out, and grows as the star is stirred by age. */
 export const supply = (g: Game, l: GiantState) => 2.2 * g.stat('g.burn') * LEVEL ** l.up.mixing * Math.sqrt(1 + l.age / (30 * 24 * HOUR))
@@ -109,15 +111,18 @@ export function settled(g: Game, l: GiantState, p = l.p): Flow {
   return { into, burnt, room: c }
 }
 
-const heat = (burnt: number[]) => burnt.reduce((a, f, k) => a + f * HEAT[k], 0)
+const heat = (g: Game, burnt: number[]) => burnt.reduce((a, f, k) => a + f * HEAT[k] * g.stat(k < 2 ? 'g.top' : 'g.deep'), 0)
 /** How far iron holds the output down: 1 is not at all. */
 export function lift(g: Game, l: GiantState): number {
   const full = 0.05 * supply(g, l) * 24 * HOUR
   return 1 / (1 + 0.6 * g.stat('g.iron') * 0.98 ** l.up.wind * Math.log1p(l.ash[5] / full))
 }
+/** What lies undisturbed raises the output, and so does having just stirred it. */
+export const mood = (g: Game, l: GiantState) =>
+  (1 + g.stat('g.ash') * Math.log10(1 + l.ash.reduce((a, b, k) => a + b + l.bed[k], 0) / 9000)) * (1 + (g.stat('g.fresh') - 1) * Math.exp(-l.calm / (8 * HOUR)))
 const HEAT0 = 3.2
 /** Output of a set of flows, before iron. */
-export const light = (g: Game, l: GiantState, burnt: number[]) => (Math.max(1e-6, heat(burnt) / HEAT0) * g.stat('g.yield')) ** 0.66 * 1.06 ** l.up.opacity
+export const light = (g: Game, l: GiantState, burnt: number[]) => (Math.max(1e-6, heat(g, burnt) / HEAT0) * g.stat('g.yield')) ** 0.5 * 1.06 ** l.up.opacity
 /** What the star would settle at with this sharing, against what it settles at now. */
 export function compare(g: Game, l: GiantState, p: number[]): number {
   return light(g, l, settled(g, l, p).burnt) / light(g, l, settled(g, l).burnt)
@@ -127,18 +132,17 @@ export function compare(g: Game, l: GiantState, p: number[]): number {
 export function haul(g: Game, l: GiantState, depth = 6): number {
   let v = 0
   for (let k = 0; k < Math.min(6, depth); k++) v += WORTH[k] * ((l.ash[k] + l.bed[k]) / 9000) ** 0.55
-  return v * 0.0065 * g.stat('local') * g.stat('g.dredge') * 1.1 ** l.up.convection * (l.calm / (l.calm + SETTLE))
+  return v * 0.0065 * g.stat('local') * g.stat('g.dredge') * 1.1 ** l.up.convection * (l.calm / (l.calm + settling(g)))
 }
 /** The star as it would be right after a dredge. */
 export function after(l: GiantState, depth = 6): GiantState {
   const cut = (x: number, k: number) => (k < depth ? x * LEAVE : x)
-  return { ...l, ash: l.ash.map(cut), bed: l.bed.map(cut) }
+  return { ...l, ash: l.ash.map(cut), bed: l.bed.map(cut), calm: 0 }
 }
 export function dredge(g: Game, l: GiantState, depth = 6): number {
   const got = haul(g, l, depth)
   l.metal += got
   Object.assign(l, after(l, depth))
-  l.calm = 0
   l.dredges++
   return got
 }
@@ -239,7 +243,7 @@ export const giantEngine: Engine<GiantState> = {
     }
   },
   // Left entirely alone, an old star still shines.
-  output: (g, l) => Math.max(1, light(g, l, flow(g, l).burnt) * lift(g, l)),
+  output: (g, l) => Math.max(1, light(g, l, flow(g, l).burnt) * lift(g, l) * mood(g, l)),
   bot(g, l) {
     l.hand = true
     if (l.calm >= 7.5 * HOUR) dredge(g, l)

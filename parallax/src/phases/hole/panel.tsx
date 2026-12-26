@@ -190,19 +190,19 @@ function Disc({ l }: { l: HoleState }) {
   const g = app.game
   const pace = g.pace()
   const sci = g.s.settings.sci
-  const got = spinRate(g, l) * flareHours(l) * 3600
+  const got = spinRate(g, l) * flareHours(g, l) * 3600
   const full = l.fill >= 0.999
   return (
     <Section title="The disc" aside={full ? 'full' : `full in ${time(((1 - l.fill) * 6 * 3600) / pace)}`}>
       <Bar value={l.fill} label="How full the disc is" />
       <p class="note">
         {l.flare.left > 0
-          ? `Output ${mult(flareLift(l.flare.k))} for ${time(l.flare.left / pace)}. The tide eases while the disc burns. A good time to go deeper.`
+          ? `Output ${mult(flareLift(g, l.flare.k))} for ${time(l.flare.left / pace)}. The tide eases while the disc burns. A good time to go deeper.`
           : 'It fills by itself. A full disc gives far more than a half-full one.'}
       </p>
       <div class="hole-wide">
         <Button kind={full ? 'main' : ''} disabled={l.fill < 0.05} onClick={() => { flare(g, l); app.sound.chime(3, 4, 0.4); done() }}>
-          Release · {num(got, sci)} spin, {mult(flareLift(l.fill ** 1.6))} for {time(BURN / pace)}
+          Release · {num(got, sci)} spin, {mult(flareLift(g, l.fill ** 1.6))} for {time(BURN / pace)}
         </Button>
       </div>
       <button type="button" class="hole-toggle" aria-pressed={l.loose} onClick={() => { l.loose = !l.loose; done() }}>

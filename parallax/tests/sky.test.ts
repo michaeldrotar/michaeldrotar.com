@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { parse } from '../src/core/effects'
 import { lightAll } from '../src/core/haul'
 import { SKY } from '../src/core/game'
 import { jump } from '../src/core/jump'
@@ -9,7 +10,7 @@ import { SkyMap, type Pick } from '../src/ui/sky'
 it('says exactly what lighting everything brought', () => {
   const g = jump(4, 0.2)
   const before = { ...g.s.stars }
-  const energy = g.stat('energy')
+  const beats = g.stat('l.slots')
   g.gain(1e40)
   const got = lightAll(g)
   expect(g.affordable()).toEqual([])
@@ -17,8 +18,8 @@ it('says exactly what lighting everything brought', () => {
   expect(got.stars.map((x) => x.id).sort()).toEqual(added.sort())
   expect(got.cons.every((c) => g.finished.includes(c))).toBe(true)
   expect(got.flags).toContain('l.echo')
-  expect(got.stats.find((x) => x.label === 'All energy')!.change).toMatch(/^×/)
-  expect(g.stat('energy')).toBeGreaterThan(energy)
+  expect(got.stats.find((x) => x.label === 'Quicken strength')!.change).toMatch(/^×/)
+  expect(g.stat('l.slots')).toBeGreaterThan(beats)
   expect(lightAll(g).stars).toEqual([])
 })
 
@@ -60,9 +61,14 @@ it('moves a double star’s choice into the build once it is lit', () => {
   expect(g.affordable()).toEqual(['Aql.7'])
   g.buy('Aql.7')
   expect(g.forks()).toEqual(['Aql.7'])
-  const [energy, rally] = [g.stat('energy'), g.stat('rallyPow')]
+  const [hit, rally] = [g.stat('hit'), g.stat('rallyPow')]
   g.choose('Aql.7', 1)
-  expect(g.stat('energy')).toBeCloseTo(energy / 1.5)
+  expect(g.stat('hit')).toBeCloseTo(hit / 1.5)
   expect(g.stat('rallyPow')).toBeCloseTo(rally * 1.5)
   expect(g.affordable()).toEqual([])
+})
+
+it('never lets plain energy be the obvious star to buy', () => {
+  const plain = CONSTELLATIONS.flatMap((c) => [...c.fx, c.bonus].flatMap((f) => parse(f).options.flat())).filter((e) => 'stat' in e && e.stat === 'energy')
+  expect(plain.every((e) => 'per' in e && e.per && e.v <= 1.05)).toBe(true)
 })

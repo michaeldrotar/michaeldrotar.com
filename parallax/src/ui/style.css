@@ -178,6 +178,15 @@ kbd { display: none; font: 500 11.5px/18px var(--sans); min-width: 20px; padding
 .chart-row.on { background: rgba(140, 160, 230, 0.17); }
 .chart-row small { display: block; color: var(--dim); font-size: 13px; line-height: 1.3; }
 .chart-row em { font: 500 12px/18px var(--sans); min-width: 18px; text-align: center; border-radius: 9px; padding: 0 5px; background: var(--gold); color: #1c1407; }
+.offer { gap: 14px; }
+.offer section { display: flex; flex-direction: column; margin: 0 -10px; }
+.offer h3, .offer section > .note { padding: 0 10px; }
+.offer h3 { display: flex; justify-content: space-between; align-items: baseline; font: 500 17px/1.3 var(--serif); }
+.offer h3 small { font: 400 13px/1.3 var(--sans); color: var(--dim); }
+.offer > .chart-row { margin: 0 -10px; width: auto; }
+.offer .chart-row { min-height: 44px; }
+.offer .chart-row em { flex: none; padding: 0; background: none; color: var(--dim); text-align: right; font-size: 14px; }
+.offer .chart-row em.can { color: var(--gold); }
 summary { color: var(--dim); font-size: 14px; padding: 9px 10px; cursor: pointer; border-radius: 11px; }
 .sky-card details { margin: 0 -10px; }
 .sky-card .new { color: #e8edff; border-left: 2px solid var(--gold); padding-left: 10px; }

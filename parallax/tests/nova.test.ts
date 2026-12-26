@@ -44,7 +44,7 @@ test('the forecast for a known mix is what the wave brings', () => {
   const { g, l } = start()
   l.neb[0].pool = [MIXES.findIndex((m) => right(m, taste(g, l, 0)) === 6)]
   const mix = taste(g, l, 0)
-  const f = forecast(l, 0, mix, 1)
+  const f = forecast(g, l, 0, mix, 1)
   expect(f.from).toEqual(f.to)
   send(g, l, 0, mix, 1)
   e.tick(g, l, 3 * HOUR + 1)
@@ -52,12 +52,12 @@ test('the forecast for a known mix is what the wave brings', () => {
 })
 
 test('a longer wave brings more, and more an hour only when it is well matched', () => {
-  const { l } = start()
+  const { g, l } = start()
   const per = (hit: number, len: number, h: number) => {
     const pool = l.neb[0].pool
     l.neb[0].pool = [0]
     const mix = MIXES.find((m) => m[3] === 0 && right(m, MIXES[0]) === hit)!
-    const r = forecast(l, 0, mix, len).to
+    const r = forecast(g, l, 0, mix, len).to
     l.neb[0].pool = pool
     return { r, h }
   }
@@ -109,12 +109,12 @@ test('calling a wave back frees it and returns the unused part of its price', ()
 
 test('a nebula can be fed only as often as it has levels', () => {
   const { g, l } = start()
-  expect(feed(l, 0)).toBe(false)
+  expect(feed(g, l, 0)).toBe(false)
   send(g, l, 0, [2, 2, 2, 0], 0)
   e.tick(g, l, HOUR)
   l.ejecta = 1e30
   let n = 0
-  while (feed(l, 0)) n++
+  while (feed(g, l, 0)) n++
   expect(n).toBe(l.neb[0].lv)
 })
 

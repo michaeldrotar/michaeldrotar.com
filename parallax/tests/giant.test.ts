@@ -24,6 +24,9 @@ describe('red giant engine', () => {
 
   it('dips after a dredge and comes back stronger than a star left alone', () => {
     const { g, l } = at(0.5)
+    // Hydra's stars soften the dip.
+    for (const k in g.s.stars) if (k.startsWith('Hya')) delete g.s.stars[k]
+    g.touch()
     l.pulse = 0
     for (let i = 0; i < 48; i++) engine.tick(g, l, HOUR)
     const before = engine.output(g, l)

@@ -15,9 +15,9 @@ export const BEATS: Record<Beat, { name: string; flag?: FlagName; text: string; 
   quick: { name: 'Quicken', text: 'Every beat after it is worth more.', color: [0.3, 1, 0.75] },
   split: { name: 'Split', flag: 'l.split', text: 'More balls play the remaining beats.', color: [0.7, 0.45, 1] },
   charge: { name: 'Charge', flag: 'l.charge', text: 'Worth more for every beat since the last Charge.', color: [1, 0.72, 0.2] },
-  hush: { name: 'Hush', flag: 'l.hush', text: 'Silent. The next beat is worth four times as much.', color: [0.35, 0.4, 0.65] },
+  hush: { name: 'Hush', flag: 'l.hush', text: 'Silent. The next beat is worth three times as much.', color: [0.35, 0.4, 0.65] },
   echo: { name: 'Echo', flag: 'l.echo', text: 'Repeats the previous beat.', color: [0.5, 0.85, 0.9] },
-  chord: { name: 'Chord', flag: 'l.chord', text: 'Worth two beats, plus a bonus for each Chord beside it.', color: [1, 0.45, 0.55] },
+  chord: { name: 'Chord', flag: 'l.chord', text: 'Worth two beats, plus a bonus for each Chord in a row with it.', color: [1, 0.45, 0.55] },
   mirror: { name: 'Mirror', flag: 'l.mirror', text: 'Copies the beat opposite it.', color: [0.85, 0.9, 1] },
   prism: { name: 'Prism', flag: 'l.prism', text: 'Each kind of beat makes the whole loop stronger.', color: [1, 0.55, 0.95] },
 }
@@ -33,7 +33,22 @@ export const slots = (g: Game) => Math.min(16, Math.floor(g.stat('l.slots')))
 /** Balls on the court. More join as time goes by. */
 export const ballsInPlay = (g: Game) => Math.min(7, 1 + Math.round(g.stat('balls')) + Math.floor(g.s.phaseTau / 40000))
 export const known = (g: Game) => BEAT_IDS.filter((b) => !BEATS[b].flag || g.has(BEATS[b].flag!))
+/** How strong a kind of beat is: its level and its stars. */
+const force = (g: Game, l: LoopState, b: Beat) => g.stat('l.pow') * (b === 'prism' ? 1 : g.stat(`l.${b}`)) * (1 + 0.22 * (l.level[b] ?? 0))
+/** What a Hush multiplies the next beat by. */
+const silence = (g: Game, l: LoopState) => 3 * (1 + 0.05 * (l.level.hush ?? 0)) * g.stat('l.hush')
+/** What each further Chord in a row adds to all of them. */
+const CHORD = 0.6
+/** How many Chords stand in a row around this one. */
+function row(ring: (Beat | null)[], i: number, n: number, is = (j: number) => ring[j]): number {
+  let k = 1
+  for (const way of [1, n - 1]) for (let j = (i + way) % n; k < n && is(j) === 'chord'; j = (j + way) % n) k++
+  return Math.min(k, n)
+}
 export const levelCost = (l: LoopState, b: Beat) => 60 * 1.85 ** (l.level[b] ?? 0)
+
+/** What a loop is worth to the output. It grows slower than its beats, so that no one way to build it runs away from the rest. */
+export const worth = (total: number) => total ** 0.55
 
 /** What has built up by the time a beat is reached. */
 interface Built { quick: number; balls: number; since: number; hush: number }
@@ -41,8 +56,8 @@ interface Built { quick: number; balls: number; since: number; hush: number }
 /** Walk the loop once. Returns what each beat was worth, what had built up before it, and the total. */
 export function play(g: Game, l: LoopState, ring: (Beat | null)[] = l.ring): { beats: number[]; built: Built[]; total: number } {
   const n = slots(g)
-  const pow = g.stat('l.pow')
-  const lv = (b: Beat) => pow * (1 + 0.22 * (l.level[b] ?? 0))
+  const lv = (b: Beat) => force(g, l, b)
+  const twin = g.stat('l.twin')
   const beats: number[] = []
   const built: Built[] = []
   let quick = 1
@@ -58,37 +73,37 @@ export function play(g: Game, l: LoopState, ring: (Beat | null)[] = l.ring): { b
   for (let i = 0; i < n; i++) {
     built.push({ quick, balls, since, hush })
     let b = real(i)
-    let k = 1
+    let k = ring[i] === 'mirror' ? g.stat('l.mirror') : 1
+    if (b && (real((i + n - 1) % n) === b || real((i + 1) % n) === b)) k *= twin
     if (b === 'echo') {
       b = i ? real(i - 1) : null
       if (b === 'echo') b = null
-      k = 0.6 + 0.12 * (l.level.echo ?? 0) * pow
+      k *= (0.6 + 0.04 * (l.level.echo ?? 0) * g.stat('l.pow')) * g.stat('l.echo')
     }
     let v = 1
     if (b === 'pulse') v = 3 * lv('pulse') * k
     if (b === 'quick') quick += 0.3 * lv('quick') * k
     if (b === 'split') balls += 0.5 * lv('split') * k
     if (b === 'charge') {
-      v = (1 + since * 1.1) * lv('charge') * k
+      v = (1 + since * 0.55) * lv('charge') * k
       since = -1
     }
     if (b === 'chord') {
-      const near = [(i + n - 1) % n, (i + 1) % n].filter((j) => real(j) === 'chord').length
-      v = 2 * lv('chord') * (1 + 0.6 * near) * k
+      v = 2 * lv('chord') * (1 + CHORD * (row(ring, i, n, real) - 1)) * k
     }
     since++
     if (b === 'hush') {
       v = 0
-      hush = 4 * (1 + 0.15 * (l.level.hush ?? 0)) * k
+      hush = silence(g, l) * k
     } else {
       v *= hush
       hush = 1
     }
-    beats.push(v * quick * balls)
+    beats.push(v * quick * balls * (i === n - 1 ? g.stat('l.last') : 1))
   }
   const kinds = new Set(ring.slice(0, n).filter(Boolean)).size
   const prisms = ring.slice(0, n).filter((_, i) => real(i) === 'prism').length
-  const p = prisms ? 1 + 0.09 * kinds * lv('prism') * Math.sqrt(prisms) : 1
+  const p = (prisms ? 1 + 0.09 * kinds * lv('prism') * Math.sqrt(prisms) : 1) * (1 + g.stat('l.kinds') * kinds)
   return { beats: beats.map((b) => b * p), built, total: beats.reduce((a, b) => a + b, 0) * p }
 }
 
@@ -99,20 +114,20 @@ export function why(g: Game, l: LoopState, i: number, b: Beat): string {
   ring[i] = b
   const { beats, built } = play(g, l, ring)
   const at = built[i]
-  const lv = g.stat('l.pow') * (1 + 0.22 * (l.level[b] ?? 0))
+  const lv = force(g, l, b)
   const after = n - 1 - i
   const rest = after === 1 ? 'Boosts the next beat' : `Boosts the next ${after} beats`
   const name = (j: number) => (ring[j] ? BEATS[ring[j]!].name : 'an empty beat')
   const worth = `Worth ${num(beats[i])} here`
-  const near = [(i + n - 1) % n, (i + 1) % n].filter((j) => ring[j] === 'chord').length
+  const chords = row(ring, i, n)
   switch (b) {
     case 'pulse': return `${worth}. Good anywhere.`
     case 'quick': return after ? `${rest}, starting at +${Math.round((30 * lv) / at.quick)}%.` : 'Move it earlier to boost the beats that follow.'
     case 'split': return after ? `${rest}, starting at +${Math.round((50 * lv) / at.balls)}%.` : 'Move it earlier to boost the beats that follow.'
     case 'charge': return at.since ? `Charges for ${at.since} ${at.since === 1 ? 'beat' : 'beats'}. ${worth}.` : `${worth}. Give it more beats to charge.`
-    case 'hush': return after ? `Silent. Next beat · ${name(i + 1)} ×${(4 * (1 + 0.15 * (l.level.hush ?? 0))).toFixed(1)}.` : 'Silent. No beat follows.'
+    case 'hush': return after ? `Silent. Next beat · ${name(i + 1)} ×${silence(g, l).toFixed(1)}.` : 'Silent. No beat follows.'
     case 'echo': return i && ring[i - 1] && ring[i - 1] !== 'echo' ? `Repeats ${name(i - 1)}. ${worth}.` : 'No beat to repeat here.'
-    case 'chord': return near ? `${near === 1 ? 'One Chord' : 'Two Chords'} beside it. ${worth}.` : `No Chord beside it yet. ${worth}.`
+    case 'chord': return chords > 1 ? `${chords} Chords in a row. ${worth}.` : `No Chord beside it yet. ${worth}.`
     case 'mirror': return ring[(i + Math.floor(n / 2)) % n] && ring[(i + Math.floor(n / 2)) % n] !== 'mirror' ? `Copies ${name((i + Math.floor(n / 2)) % n)} opposite. ${worth}.` : 'No beat to copy here.'
     case 'prism': return `Each kind of beat strengthens the loop. You have ${new Set(ring.filter(Boolean)).size}.`
   }
@@ -126,7 +141,7 @@ export const loopEngine: Engine<LoopState> = {
     while (l.ring.length < n) l.ring.push(null)
   },
   output(g, l) {
-    return (play(g, l).total / 6) ** 0.8 * g.stat('l.tempo') * (ballsInPlay(g) / 2)
+    return worth(play(g, l).total / 6) * g.stat('l.tempo') * (ballsInPlay(g) / 2)
   },
   bot(g, l) {
     // Level whatever is in use and cheapest, then try to improve one beat.

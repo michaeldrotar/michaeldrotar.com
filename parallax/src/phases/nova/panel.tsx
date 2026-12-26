@@ -53,12 +53,12 @@ export function NovaPanel() {
   const there = out.find((w) => w.to === to)
   const free = slots(g) - out.length
   const cost = waveCost(l, to, draft.len)
-  const see = forecast(l, to, mix, draft.len)
+  const see = forecast(g, l, to, mix, draft.len)
   const could = n.pool.some((m) => right(MIXES[m], mix) === PARTS)
   const flow = novaEngine.material!.rate(g, l)
   const next = BLOOM.find((x) => x > n.lv)
   const light = see.lo === see.hi ? gain(see.gainHi) : `${gain(see.gainLo)} to ${gain(see.gainHi)}`
-  const price = feedCost(l, to)
+  const price = feedCost(g, l, to)
 
   return (
     <>
@@ -126,8 +126,8 @@ export function NovaPanel() {
           <Bar value={n.xp / need(n.lv)} label="Growth to the next level" />
           <p class="note">{n.lv ? `${NEBULAE[to].trait(blooms(n.lv))}.` : 'Send waves to light this nebula.'}</p>
           {n.lv > 0 && (
-            <button type="button" class="btn nova-send" disabled={!hungry(n) || l.ejecta < price} onClick={act(() => feed(l, to))}>
-              <span>{hungry(n) ? `Feed · ${gain(gainFrom(l, to, n.lv, n.fed + 1))} output` : 'Full until its next level'}</span>
+            <button type="button" class="btn nova-send" disabled={!hungry(n) || l.ejecta < price} onClick={act(() => feed(g, l, to))}>
+              <span>{hungry(n) ? `Feed · ${gain(gainFrom(g, l, to, n.lv, n.fed + 1))} output` : 'Full until its next level'}</span>
               <span class="price">{hungry(n) ? num(price, sci) : ''}</span>
             </button>
           )}
@@ -136,7 +136,7 @@ export function NovaPanel() {
 
       <Section title="Nebulae">
         {l.neb.map((x, i) => {
-          const c = feedCost(l, i)
+          const c = feedCost(g, l, i)
           return (
             <div class="nova-neb">
               <button type="button" class="nova-name" onClick={() => pick(i)}>
@@ -144,8 +144,8 @@ export function NovaPanel() {
                 <span class="aside">{x.lv ? `level ${x.lv}` : 'unlit'}{x.hit !== undefined ? ` · ${x.hit} of 6 right` : ''}{x.pool.length === 1 ? ' · known' : ''}</span>
               </button>
               {x.lv > 0 && (
-                <Button repeat disabled={!hungry(x) || l.ejecta < c} onClick={act(() => feed(l, i))}>
-                  {hungry(x) ? <>Feed {gain(gainFrom(l, i, x.lv, x.fed + 1))} <span class="price">{num(c, sci)}</span></> : 'Full'}
+                <Button repeat disabled={!hungry(x) || l.ejecta < c} onClick={act(() => feed(g, l, i))}>
+                  {hungry(x) ? <>Feed {gain(gainFrom(g, l, i, x.lv, x.fed + 1))} <span class="price">{num(c, sci)}</span></> : 'Full'}
                 </Button>
               )}
               {x.lv > 0 && <span class="note">{NEBULAE[i].trait(blooms(x.lv))}</span>}

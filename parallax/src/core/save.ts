@@ -2,6 +2,8 @@ import type { PhaseId } from './types'
 
 export interface Save {
   v: 1
+  /** Which price list the energy was earned under. */
+  era: number
   created: number
   /** Wall-clock time of the last tick, for time away. */
   last: number
@@ -54,7 +56,7 @@ export interface Save {
 }
 
 export const fresh = (now = Date.now()): Save => ({
-  v: 1, created: now, last: now, energy: 0, total: 0, allTime: 0, tau: 0, phaseTau: 0, phase: 1, cycle: 1,
+  v: 1, era: 2, created: now, last: now, energy: 0, total: 0, allTime: 0, tau: 0, phaseTau: 0, phase: 1, cycle: 1,
   stars: {}, choice: {}, local: {}, legacy: 0, avg: 0, log: [], firsts: [], mastery: {},
   comet: { n: 0, next: 0, seen: 0 }, saved: 0, gifts: [], discount: 0, count: {},
   swallowed: [], mass: 1,
@@ -107,7 +109,7 @@ export function revive(json: string): Save {
   const base = fresh()
   const { hours, ...rest } = s
   // Saves from before all time away was kept counted some of it in hours.
-  return { ...base, ...(hours ? { saved: hours * 3600 } : {}), ...rest, settings: { ...base.settings, ...s.settings } }
+  return { ...base, ...(hours ? { saved: hours * 3600 } : {}), ...rest, era: s.era ?? 1, settings: { ...base.settings, ...s.settings } }
 }
 
 const HEAD = 'PARALLAX1.'

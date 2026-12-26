@@ -58,8 +58,9 @@ describe('the cloud', () => {
   })
 
   it('makes spin a choice between speed and density', () => {
-    expect(fall(0)).toBeGreaterThan(fall(1))
-    expect(pack(1)).toBeGreaterThan(pack(0))
+    const { g } = setup()
+    expect(fall(g, 0)).toBeGreaterThan(fall(g, 1))
+    expect(pack(g, 1)).toBeGreaterThan(pack(g, 0))
   })
 
   it('buys and collapses by itself once the stars allow it, unless told not to', () => {
@@ -68,7 +69,7 @@ describe('the cloud', () => {
     const off = setup(stars)
     off.l.autoBuy = off.l.autoCollapse = false
     const plain = setup()
-    for (const x of [on, off, plain]) for (let i = 0; i < 48; i++) engine.tick(x.g, x.l, 3600)
+    for (const x of [on, off, plain]) for (let i = 0; i < 96; i++) engine.tick(x.g, x.l, 3600)
     expect(on.l.collapses).toBeGreaterThan(1)
     expect([off.l.collapses, off.l.bought[0]]).toEqual([0, 0])
     expect([plain.l.collapses, plain.l.bought[0]]).toEqual([0, 0])

@@ -4,7 +4,7 @@ import { app, redraw, useLive } from '../../ui/app'
 import { Bar, Button, Section, Slider } from '../../ui/kit'
 import { useState } from 'preact/hooks'
 import {
-  after, balancing, better, buy, compare, cost, dredge, ELEMENTS, flow, forSale, giantEngine, haul, LEVEL, lift, SETTLE, settled, shells, spare, UPS,
+  after, balancing, better, buy, compare, cost, dredge, ELEMENTS, flow, forSale, giantEngine, haul, LEVEL, lift, settled, settling, shells, spare, UPS,
   type Buy, type GiantState,
 } from './engine'
 import './panel.css'
@@ -37,8 +37,9 @@ function Dredge({ l }: { l: GiantState }) {
   const depth = pick > n ? 6 : pick
   const got = haul(g, l, depth)
   const dip = giantEngine.output(g, after(l, depth)) / giantEngine.output(g, l)
-  const calm = l.calm / (l.calm + SETTLE)
-  const mood = l.calm < 0.35 * SETTLE ? 'The layers are still settling' : l.calm < SETTLE ? 'Wait for more Metal' : 'A good time to dredge. The layers will refill.'
+  const rest = settling(g)
+  const calm = l.calm / (l.calm + rest)
+  const mood = l.calm < 0.35 * rest ? 'The layers are still settling' : l.calm < rest ? 'Wait for more Metal' : 'A good time to dredge. The layers will refill.'
   return (
     <div class="card giant-dredge">
       <div class="row">
@@ -49,7 +50,7 @@ function Dredge({ l }: { l: GiantState }) {
         <Button kind="main" disabled={l.calm < 60} onClick={() => { dredge(g, l, depth); done() }}>Dredge</Button>
       </div>
       <Bar value={calm} label="How far the layers have settled" />
-      <div class="row giant-mood"><span class={l.calm >= SETTLE ? 'good' : ''}>{mood}</span></div>
+      <div class="row giant-mood"><span class={l.calm >= rest ? 'good' : ''}>{mood}</span></div>
       <div class="giant-depth" role="group" aria-label="How deep to dredge">
         <span>Down to</span>
         {[...Array(n).keys(), 5].filter((k, i, a) => a.indexOf(k) === i).map((k) => {

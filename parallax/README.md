@@ -42,9 +42,11 @@ Energy per second is the phase's base price × the energy stat × the output of 
 
 Prices are generated. `npm run balance` has a reference player live through five lives on the schedule in [`scripts/balance.ts`](scripts/balance.ts), and prices each star at what the player holds when it is due. Run it after changing stars or engines, then check it with `npm run pacing`, which plays the game as four kinds of people. `npm run pacing -- opening` does the same for the time at the paddle.
 
-From The Loop on, time away is saved in full and never runs out. Spending it runs the game forward until the next star is within reach, so stars lit along the way count for the rest of it.
+Each constellation is one way to play its phase, and a gate needs only some of them. Its stars and its bonus strengthen particular parts, layouts or timing, so what a star is worth depends on what the player has built. Plain energy is rare and small. `npm run choices -- 5` buys every star within reach at several moments of a phase and shows what each does to the output. New parts and slots are priced higher, and help for comets and playing lower.
 
-Feats, in [`src/data/feats.ts`](src/data/feats.ts), are goals for playing by hand. Each adds 10% to all energy in its own phase only. Some stars offer a choice of two bonuses, called star powers in the game, and both stay useful in later phases.
+From The Loop on, time away is saved in full and never runs out. Spending it runs the game forward until a new star is within reach, or the one selected in the sky, so stars lit along the way count for the rest of it.
+
+Feats, in [`src/data/feats.ts`](src/data/feats.ts), are goals for playing by hand. Each adds 10% to all energy in its own phase only. Some stars offer a choice of two bonuses, called star powers in the game, which stay useful in later phases.
 
 ## Code
 

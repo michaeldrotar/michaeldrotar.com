@@ -75,11 +75,11 @@ describe('reactor engine', () => {
   })
 
   it('sells a level only for enough flux', () => {
-    const { l } = at(0)
-    l.flux = levelCost(l, 'paddle')
-    expect(levelUp(l, 'paddle')).toBe(true)
+    const { g, l } = at(0)
+    l.flux = levelCost(g, l, 'paddle')
+    expect(levelUp(g, l, 'paddle')).toBe(true)
     expect(l.flux).toBe(0)
-    expect(levelUp(l, 'paddle')).toBe(false)
+    expect(levelUp(g, l, 'paddle')).toBe(false)
   })
 })
 
