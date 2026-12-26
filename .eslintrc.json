@@ -1,7 +1,7 @@
 {
   "extends": ["next/core-web-vitals"],
   "plugins": ["unused-imports"],
-  "ignorePatterns": ["node_modules", "dist", "vue", "riftwright"],
+  "ignorePatterns": ["node_modules", "dist", "vue", "riftwright", "parallax"],
   "rules": {
     "unused-imports/no-unused-imports": "error"
   }

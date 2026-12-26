@@ -1,0 +1,17 @@
+.loop-ring svg { width: 100%; max-width: 340px; display: block; margin: 0 auto; }
+.loop-track { fill: none; stroke: var(--line); }
+.loop-start { fill: var(--dim); }
+.loop-slot { cursor: pointer; outline: none; }
+.loop-slot > circle:first-child { fill: #0c1024; stroke: var(--faint); stroke-width: 1.5; }
+.loop-slot.on > circle:first-child, .loop-slot:focus-visible > circle:first-child { stroke-width: 3.5; fill: #1a2145; }
+.loop-worth { fill: var(--faint); pointer-events: none; }
+.loop-plus, .loop-total, .loop-small { text-anchor: middle; fill: var(--dim); font: 400 18px var(--sans); }
+.loop-plus { dominant-baseline: central; }
+.loop-total { fill: var(--ink); font: 300 28px var(--sans); }
+.loop-small { font-size: 12.5px; }
+.loop-pick { display: flex; flex-direction: column; gap: 6px; }
+.loop-pick .btn { display: flex; align-items: center; gap: 12px; text-align: left; }
+.loop-pick .grow { flex: 1; }
+.loop-pick b { font-weight: 500; }
+.loop-pick small { display: block; color: var(--dim); font-size: 13px; line-height: 1.35; }
+.loop-pick em { font-style: normal; font-variant-numeric: tabular-nums; }

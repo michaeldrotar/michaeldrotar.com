@@ -1,0 +1,36 @@
+.sphere-rate { color: var(--dim); font-weight: 400; margin-left: 6px; }
+.sphere-small { display: block; color: var(--dim); font-size: 13px; line-height: 1.35; font-weight: 400; }
+.sphere-sign { flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+.sphere-map { margin: 0 -8px; }
+.sphere-map > .btn { display: block; margin: 0 0 -14px auto; font-size: 13px; }
+.sphere-grid { display: block; width: 100%; overflow: visible; touch-action: pan-y; }
+.sphere-near { overflow: hidden; }
+.sphere-cell { cursor: pointer; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; outline: none; }
+.sphere-hex { fill: color-mix(in srgb, currentColor 13%, #0b0e1d); stroke: color-mix(in srgb, currentColor 48%, transparent); stroke-width: 1.2; transition: fill 0.15s; }
+.sphere-empty { color: #7f8cc4; }
+.sphere-empty .sphere-hex { fill: rgba(130, 150, 230, 0.05); stroke: rgba(150, 170, 235, 0.22); }
+.sphere-cell:hover .sphere-hex { fill: color-mix(in srgb, currentColor 26%, #0b0e1d); }
+.sphere-heat { stroke: #ff4a30; stroke-width: 3; pointer-events: none; }
+.sphere-reached .sphere-hex { stroke: #dfe6ff; stroke-dasharray: 3 4; stroke-width: 1.6; }
+.sphere-on .sphere-hex, .sphere-cell:focus-visible .sphere-hex { stroke: #fff; stroke-width: 2.6; }
+.sphere-cell text { fill: var(--dim); stroke: none; font: 500 10.5px var(--sans); text-anchor: middle; }
+.sphere-cell text.good { fill: #8ff0c0; }
+.sphere-cell text.bad { fill: #ff9f94; }
+
+.sphere-tray { position: sticky; bottom: -24px; z-index: 2; margin: 0 -18px; padding: 12px 18px 14px; display: flex; flex-direction: column; gap: 10px; background: rgba(13, 16, 34, 0.97); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.sphere-tray .row { gap: 6px; }
+.sphere-tray b { font-weight: 500; }
+.sphere-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.sphere-kind { display: flex; flex-direction: column; align-items: flex-start; padding: 7px 8px; text-align: left; font-size: 12.5px; line-height: 1.4; font-variant-numeric: tabular-nums; color: var(--dim); }
+.sphere-name { display: flex; align-items: center; gap: 5px; margin-left: -2px; color: var(--ink); font-weight: 500; font-size: 13px; }
+
+.sphere-switch { cursor: pointer; min-height: 44px; }
+.sphere-switch b { font-weight: 500; }
+.sphere-switch input { width: 24px; height: 24px; margin: 0 6px; accent-color: var(--tint); }
+.sphere-level { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+.sphere-level b { font-weight: 500; }
+.sphere-level .grow { flex: 1; min-width: 0; }
+.sphere-level .sphere-small { display: inline-block; }
+.sphere-level .btn { min-width: 76px; }
+.sphere-gain { font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }

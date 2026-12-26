@@ -172,6 +172,7 @@ const config: Config = {
     // "\\\\node_modules\\\\"
     'vue',
     '<rootDir>/riftwright/',
+    '<rootDir>/parallax/',
   ],
 
   // The regexp pattern or array of patterns that Jest uses to detect test files

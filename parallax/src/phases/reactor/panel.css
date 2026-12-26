@@ -1,0 +1,51 @@
+.reactor-ring { display: block; width: min(100%, 320px); flex: none; margin: 0 auto; overflow: visible; }
+.reactor-seg { cursor: pointer; outline: none; --c: var(--faint); }
+.reactor-hit { fill: transparent; }
+.reactor-cell { fill: color-mix(in srgb, var(--c) 17%, transparent); stroke: color-mix(in srgb, var(--c) 50%, transparent); stroke-width: 1; transition: fill 0.2s; }
+.reactor-seg:hover .reactor-cell { fill: color-mix(in srgb, var(--c) 30%, transparent); }
+.reactor-seg.empty .reactor-cell { fill: rgba(140, 160, 230, 0.05); stroke: var(--line); stroke-dasharray: 3 4; }
+.reactor-seg.on .reactor-cell { fill: color-mix(in srgb, var(--c) 44%, transparent); stroke: var(--ink); stroke-width: 1.8; stroke-dasharray: none; }
+.reactor-seg:focus-visible .reactor-cell { stroke: var(--tint); stroke-width: 2.5; }
+.reactor-worth { fill: color-mix(in srgb, var(--c) 75%, transparent); pointer-events: none; }
+.reactor-seg.empty .reactor-worth { fill: var(--line); }
+.reactor-plus { stroke: var(--dim); stroke-width: 1.8; stroke-linecap: round; }
+.reactor-glyph { fill: none; stroke: color-mix(in srgb, var(--c) 45%, #fff); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.reactor-glyph.paddle, .reactor-glyph.collector { stroke-width: 2.8; }
+.reactor-ring text { text-anchor: middle; dominant-baseline: central; fill: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.reactor-ring .reactor-swap { font-size: 12px; font-weight: 500; fill: var(--ink); }
+.reactor-ring .reactor-swap.good { fill: #8ff0c0; }
+.reactor-ring .reactor-swap.bad { fill: #ff9f94; }
+.reactor-hub circle { fill: color-mix(in srgb, var(--tint) 9%, transparent); }
+.reactor-ring .reactor-big { font-size: 25px; font-weight: 400; fill: var(--ink); letter-spacing: -0.02em; }
+.reactor-echo { stroke: rgba(225, 235, 255, 0.3); stroke-width: 1.2; stroke-dasharray: 2 5; }
+
+.reactor-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.reactor-opt { display: flex; align-items: center; gap: 7px; min-height: 46px; padding: 5px 11px 5px 7px; border: 1px solid color-mix(in srgb, var(--c) 32%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--c) 9%, transparent); cursor: pointer; font-size: 14px; touch-action: manipulation; }
+.reactor-opt:hover { background: color-mix(in srgb, var(--c) 20%, transparent); }
+.reactor-opt.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 24%, transparent); }
+.reactor-opt svg, .reactor-level svg { width: 26px; height: 26px; flex: none; }
+.reactor-opt span { flex: 1; text-align: left; }
+.reactor-opt b { font-weight: 500; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--dim); }
+.reactor-opt b.good { color: #8ff0c0; }
+.reactor-opt b.bad { color: #ff9f94; }
+
+.reactor-curve { width: calc(100% - 16px); height: 66px; margin: 0 8px -12px; overflow: visible; }
+.reactor-curve path { vector-effect: non-scaling-stroke; fill: none; stroke-linecap: round; }
+.reactor-curve .fill { fill: color-mix(in srgb, var(--tint) 14%, transparent); }
+.reactor-curve .edge { stroke: var(--tint); stroke-width: 1.8; }
+.reactor-curve .held { stroke: var(--dim); stroke-width: 1; stroke-dasharray: 2 4; }
+.reactor-curve .now { stroke: var(--ink); stroke-width: 1; opacity: 0.4; }
+.reactor-curve .dot { stroke: var(--ink); stroke-width: 10; }
+.reactor-slide .slider { height: 44px; }
+
+.reactor-levels { display: flex; flex-direction: column; gap: 6px; }
+.reactor-level { display: flex; align-items: center; gap: 10px; min-height: 50px; }
+.reactor-level.idle svg { opacity: 0.45; }
+.reactor-level .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14.5px; }
+.reactor-level small { color: var(--dim); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.reactor-level small .good { color: #8ff0c0; }
+.reactor-level .btn { width: 104px; display: flex; flex-direction: column; align-items: center; line-height: 1.25; padding: 5px 8px; }
+
+@media (max-width: 899px) and (min-height: 501px), (max-width: 899px) and (orientation: portrait) {
+  .reactor-ring { width: min(66%, 250px); }
+}

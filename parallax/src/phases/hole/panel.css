@@ -1,0 +1,35 @@
+.hole-give { display: flex; flex-direction: column; gap: 10px; }
+.hole-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.hole-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; padding: 0 14px; border: 0; border-top: 1px solid var(--line); background: none; cursor: pointer; text-align: left; font-variant-numeric: tabular-nums; }
+.hole-row:first-child { border-top: 0; }
+.hole-row:hover { background: rgba(140, 160, 230, 0.08); }
+.hole-row[aria-checked='true'] { background: color-mix(in srgb, var(--tint) 15%, transparent); box-shadow: inset 3px 0 var(--tint); }
+.hole-row span { color: var(--dim); font-size: 13.5px; }
+.hole-quote { font: 400 16px/1.4 var(--serif); }
+.hole-wide .btn { width: 100%; }
+.hole-fall { display: flex; flex-direction: column; gap: 14px; padding: 18px 0 6px; text-align: center; }
+.hole-fall p { font: 400 18px/1.45 var(--serif); text-wrap: balance; }
+.hole-fall .btn { width: 100%; min-height: 72px; font: 400 26px/1 var(--serif); letter-spacing: 0.02em; background: #000; border-color: color-mix(in srgb, var(--tint) 55%, transparent); box-shadow: 0 0 34px -10px var(--tint), inset 0 0 26px -14px var(--tint); }
+.hole-fall .btn:hover:not(:disabled) { background: #0a0604; }
+/* Inset by half a slider thumb, so the marker stands over it. */
+.hole-chart { display: block; width: calc(100% - 16px); margin: 0 8px; height: 72px; overflow: visible; }
+.hole-chart path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.hole-light { stroke: var(--tint); }
+.hole-spin { stroke: #8fb6ff; stroke-dasharray: 3 4; }
+.hole-here { stroke: var(--ink); stroke-width: 1; opacity: 0.5; vector-effect: non-scaling-stroke; }
+.hole-key { display: flex; justify-content: space-between; color: var(--dim); font-size: 13px; }
+.hole-key i { display: inline-block; width: 14px; border-top: 2px solid var(--tint); vertical-align: middle; margin-right: 6px; }
+.hole-key i.spin { border-top: 2px dashed #8fb6ff; }
+.hole-depth { margin-top: -8px; }
+.hole-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hole-pair .btn[aria-pressed='true'], .hole-toggle[aria-pressed='true'] { border-color: color-mix(in srgb, var(--tint) 60%, transparent); background: color-mix(in srgb, var(--tint) 20%, transparent); }
+.hole-toggle { display: flex; justify-content: space-between; gap: 12px; align-items: center; width: 100%; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: none; cursor: pointer; text-align: left; font-size: 14px; }
+.hole-toggle b { font-weight: 500; }
+.hole-part { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.hole-part:first-of-type { border-top: 0; padding-top: 0; }
+.hole-part h4 { margin: 0; font: 500 15px/1.3 var(--sans); }
+.hole-part h4 em { font-style: normal; color: var(--dim); font-weight: 400; margin-left: 6px; }
+.hole-part p { font-size: 13px; line-height: 1.4; color: var(--dim); }
+.hole-part .btn { min-width: 92px; }
+.hole-effect { font-size: 13px; font-variant-numeric: tabular-nums; }
+.hole-effect i { font-style: normal; margin-right: 10px; }

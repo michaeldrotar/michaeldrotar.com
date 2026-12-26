@@ -13,3 +13,7 @@ Run `npm ci`, `npm run dev -- --port 5183`, and open [the local Projects page](h
 ## Riftwright
 
 [Riftwright](https://www.michaeldrotar.com/riftwright) is a browser game with its own package in [`riftwright`](riftwright/README.md). `npm run build` builds it into `public/riftwright` along with the site. To play it under `npm run dev`, run `npm run build:riftwright` first.
+
+## Parallax
+
+[Parallax](https://www.michaeldrotar.com/parallax) is an idle game with its own package in [`parallax`](parallax/README.md). `npm run build` builds it into `public/parallax` along with the site. To play it under `npm run dev`, run `npm run build:parallax` first.
