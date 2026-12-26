@@ -255,7 +255,7 @@ function HaulCard({ haul, at }: { haul: Haul; at: Pick | null }) {
       <CardHead title={`${haul.stars.length} ${haul.stars.length === 1 ? 'star' : 'stars'} lit or brightened`} sub={`${n} ${n === 1 ? 'upgrade' : 'upgrades'}`} close={() => { ui.haul = null; redraw() }} />
       {haul.flags.map((f) => <p key={f} class="new">{FLAGS[f]}</p>)}
       {haul.cons.map((c) => <p key={c}><b class="price">{SKY[c].name}</b> is complete. {parse(CON[c].bonus).options[0].map((e) => describe(e)).join(', ')}</p>)}
-      {haul.stars.some((x) => g.forks().includes(x.id)) && <Button onClick={() => show('build')}><I.Fork /> Double stars · new choice <kbd>B</kbd></Button>}
+      {haul.stars.some((x) => g.forks().includes(x.id)) && <Button onClick={() => show('build')}><I.Fork /> Star powers · new choice <kbd>P</kbd></Button>}
       {haul.stats.length > 0 && <div>{haul.stats.map((x) => <div class="stat" key={x.label}><span>{x.label}</span><b class="good">{x.change}</b></div>)}</div>}
       <details open={haul.stars.length <= 6}>
         <summary>Each star</summary>
@@ -340,11 +340,11 @@ function Card({ pick, act, close, tie }: { pick: Pick; act: () => void; close: (
       {g.asleep(pick.con) && rank > 0 && <p class="note">Kept from your last life. It wakes in {PHASES[con.phase as PhaseId].name}.</p>}
       {gone ? <p class="note">Given to the dark. Its weight stays with you.</p> : fx.options.length > 1 ? (
         <div class="fork">
-          {!rank && <span class="note">Light this double star to choose a bonus.</span>}
+          {!rank && <span class="note">Light this star to choose its power.</span>}
           {fx.options.map((o, k) => (
             <p key={k} class={rank && side !== k ? 'note' : ''}>{k > 0 && <span class="note">or </span>}{o.map((e) => describe(e)).join(', ')}{rank > 0 && side === k && <span class="good"> · chosen</span>}</p>
           ))}
-          {rank > 0 && !g.asleep(pick.con) && <Button onClick={() => show('build')}><I.Fork /> Double stars <kbd>B</kbd></Button>}
+          {rank > 0 && !g.asleep(pick.con) && <Button onClick={() => show('build')}><I.Fork /> Star powers <kbd>P</kbd></Button>}
         </div>
       ) : (
         <div class="fx">

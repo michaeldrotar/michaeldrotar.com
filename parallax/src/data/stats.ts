@@ -32,7 +32,6 @@ export const STATS = {
   balls: d('Balls in play', 1),
 
   other: d("The Other's speed"),
-  otherSize: d("The Other's length"),
   otherStamina: d("The Other's stamina"),
   otherHit: d("Energy from the Other's hits", 0, { u: '%' }),
   rallyPow: d('Rally bonus'),

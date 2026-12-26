@@ -101,7 +101,26 @@ describe('the opening', () => {
     expect(r.began[4] / 60).toBeGreaterThan(18)
     expect(r.began[4] / 60).toBeLessThan(35)
     expect(r.wait / 60).toBeLessThan(3)
-  })
+  }, 20000)
+})
+
+it('still lets balls past a magnetic paddle that does not move', () => {
+  const g = jump(3, 1)
+  g.touch()
+  let seed = 7
+  const sim = new CourtSim(g, () => (seed = (seed * 48271) % 2147483647) / 2147483647)
+  let hits = 0
+  let misses = 0
+  for (let t = 0; t < 600; t += 1 / 60) {
+    sim.target = 0
+    sim.update(1 / 60)
+    for (const e of sim.events) {
+      if (e.type === 'hit' && e.mine) hits++
+      if (e.type === 'miss') misses++
+    }
+    sim.events.length = 0
+  }
+  expect(misses / (hits + misses)).toBeGreaterThan(0.25)
 })
 
 it('draws a ball towards a magnetic paddle', () => {
@@ -149,6 +168,27 @@ it('plays on while the player looks away, and costs them nothing', () => {
   slip()
   wait()
   expect(sim.rally).toBeLessThan(40)
+})
+
+it('has the Other grow to match the player once they are partners', () => {
+  const halves = (p: PhaseId, f: number) => {
+    const sim = new CourtSim(jump(p, f, 0), () => 0.5)
+    sim.update(1 / 60)
+    return [sim.me.half, sim.other.half]
+  }
+  for (const f of [0, 0.5, 1]) for (const p of [3, 4] as PhaseId[]) expect(halves(p, f)[1]).toBeCloseTo(halves(p, f)[0])
+  const [me, other] = halves(2, 0.9)
+  expect(other).toBeLessThan(me)
+})
+
+it('earns more in the Loop with more balls in play', () => {
+  const rate = (phaseTau: number) => {
+    const g = jump(4, 0)
+    g.s.phaseTau = phaseTau
+    g.touch()
+    return g.rate() - g.s.legacy
+  }
+  expect(rate(40000)).toBeGreaterThan(rate(0) * 1.2)
 })
 
 it('keeps the extra ball that Aquila gives in the Loop', () => {

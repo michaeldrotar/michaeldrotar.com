@@ -118,7 +118,7 @@ export function Shell() {
           )}
           {s.cycle > 1 && <button class="icon" onClick={() => show('dream')} aria-label="Dream" title="Dream (M)"><I.Moon /></button>}
           {forks > 0 && (
-            <button class="icon" onClick={() => show('build')} aria-label={unseen > 0 ? 'Double stars, new choice' : 'Double stars'} title="Double stars (B)">
+            <button class="icon" onClick={() => show('build')} aria-label={unseen > 0 ? 'Star powers, new choice' : 'Star powers'} title="Star powers (P)">
               <I.Fork />
               {unseen > 0 && <em>{unseen}</em>}
             </button>

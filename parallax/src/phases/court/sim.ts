@@ -1,6 +1,7 @@
 import type { Game } from '../../core/game'
 import type { PhaseId } from '../../core/types'
 import type { FlagName } from '../../data/stats'
+import { ballsInPlay } from '../loop/engine'
 
 /**
  * The court, for the Dark, the Court, the Rally and the Loop. `u` runs from the
@@ -19,6 +20,8 @@ export interface Ball {
   wait: number
   quick: number; charge: number; lantern: number; prism: number
   spin: number
+  /** 0 to 1: how hard a paddle is drawing it in. */
+  drawn: number
 }
 export interface Mote { kind: MoteKind; u: number; v: number; age: number; life: number }
 export interface Spark { u: number; v: number; du: number; dv: number; age: number; life: number }
@@ -102,7 +105,7 @@ export class CourtSim {
     const first = !(this.g.s.count.hits ?? 0) && this.phase === 1
     const from = first ? 0.55 : FACE - 0.03
     const v = first ? this.me.v : this.other.v
-    const b: Ball = { u: from, v, du: -1, dv: 0, speed: this.cruise(), life: Infinity, wait: 0, quick: 0, charge: 0, lantern: 0, prism: 0, spin: 0 }
+    const b: Ball = { u: from, v, du: -1, dv: 0, speed: this.cruise(), life: Infinity, wait: 0, quick: 0, charge: 0, lantern: 0, prism: 0, spin: 0, drawn: 0 }
     this.balls.push(b)
     if (!first) this.send(b, -1, this.phase === 1 ? this.near(0.12 + 0.03 * (this.g.s.count.hits ?? 0)) : this.near(0.75))
     this.events.push({ type: 'serve' })
@@ -113,7 +116,7 @@ export class CourtSim {
     this.learned = 0.9 + 0.7 * (this.g.s.phase > 2 ? 1 : this.g.progress())
     const dir = this.toward
     this.toward = dir === 1 ? -1 : 1
-    const b: Ball = { u: 0, v: 0, du: dir, dv: 0, speed: this.cruise() * 0.5, life: Infinity, wait: 0.8, quick: 0, charge: 0, lantern: 0, prism: 0, spin: 0 }
+    const b: Ball = { u: 0, v: 0, du: dir, dv: 0, speed: this.cruise() * 0.5, life: Infinity, wait: 0.8, quick: 0, charge: 0, lantern: 0, prism: 0, spin: 0, drawn: 0 }
     this.send(b, dir, this.near(0.3, dir === 1 ? this.other : this.me))
     this.balls.push(b)
     this.events.push({ type: 'serve' })
@@ -168,7 +171,9 @@ export class CourtSim {
     const g = this.g
     this.t += dt
     this.me.half = 0.095 * g.stat('size') * (this.phase === 1 ? 1.3 : 1)
-    this.other.half = 0.09 * g.stat('otherSize')
+    // A rival is small. A partner grows to match the player.
+    const match = this.phase < 3 ? 0.09 : this.me.half
+    this.other.half = this.t < 0.1 ? match : this.other.half + (match - this.other.half) * (1 - Math.exp(-dt * 1.5))
     this.me.flash *= Math.exp(-dt * 4)
     this.other.flash *= Math.exp(-dt * 4)
     this.me.field *= Math.exp(-dt * 6)
@@ -182,7 +187,7 @@ export class CourtSim {
     this.moveOther(dt)
 
     const main = this.balls.filter((b) => b.life === Infinity).length
-    const want = this.phase >= 4 ? Math.min(7, 1 + Math.round(g.stat('balls')) + Math.floor(g.s.phaseTau / 40000)) : Math.round(g.stat('balls'))
+    const want = this.phase >= 4 ? ballsInPlay(g) : Math.round(g.stat('balls'))
     if (main < want) {
       this.serveIn -= dt * (main ? 0.4 : 1)
       if (this.serveIn <= 0) {
@@ -308,6 +313,7 @@ export class CourtSim {
       b.du /= l
       b.dv /= l
     }
+    b.drawn *= Math.exp(-dt * 5)
     this.attract(b, dt)
     const aim = this.cruise() * (b.quick > 0 ? 1.4 : 1) * (b.lantern > 0 ? 0.72 : 1)
     b.speed += (aim - b.speed) * (1 - Math.exp(-dt * 2))
@@ -352,9 +358,9 @@ export class CourtSim {
   }
   /** How far out a field takes hold. */
   fieldRange() {
-    return 0.45 * Math.sqrt(this.g.stat('magnet'))
+    return 0.35 * Math.sqrt(this.g.stat('magnet'))
   }
-  /** A field bends the last stretch of a ball's path towards the paddle. */
+  /** A field bends the last stretch of a ball's path towards the paddle. It forgives a near miss, no more. */
   private attract(b: Ball, dt: number) {
     const mine = b.du < 0
     if (!this.magnetic(mine)) return
@@ -364,11 +370,12 @@ export class CourtSim {
     const off = p.v - b.v
     if (b.u * b.du < 0 || away < 0 || away > range || Math.abs(off) < p.half * 0.6) return
     const near = 1 - away / range
-    b.dv += Math.sign(off) * 3 * this.g.stat('magnet') * near * dt
+    b.dv += Math.sign(off) * 1.5 * this.g.stat('magnet') * near * dt
     const l = Math.hypot(b.du, b.dv)
     b.du /= l
     b.dv /= l
     p.field = Math.max(p.field, near)
+    b.drawn = Math.max(b.drawn, near)
   }
 
   /** What a ball's motes multiply its next hit by. */

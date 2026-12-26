@@ -42,14 +42,14 @@ export const CONSTELLATIONS: ConDef[] = [
 
   // The Rally
   c('Gem', 3, 'gate.2', 0, 'Two, facing the same way at last.', 'energy*2; rallyKeep+0.2', [
-    'otherStamina*1.5', 'other*1.4', 'otherHit+0.5', 'otherSize*1.25', 'rallyPow*1.15 x2', '!otherAim', 'otherStamina*1.6', 'other*1.4',
+    'otherStamina*1.5', 'other*1.4', 'otherHit+0.5', 'size*1.15', 'rallyPow*1.15 x2', '!otherAim', 'otherStamina*1.6', 'other*1.4',
     'rallyKeep+0.2', 'otherHit+0.5', 'rallyPow*1.2 x2', 'otherStamina*1.3',
   ]),
   c('Cyg', 3, 'gate.2', 0.03, 'It crosses the whole sky without landing.', 'motePow*1.4; energy*1.5', [
     '!charge', 'moteRate*1.3', '!lantern', 'motePow*1.25', '!prism', 'moteRate*1.3', 'motePow*1.25', 'moteRate*1.3 x2', 'motePow*1.4',
   ]),
   c('CrB', 3, 'Gem', 0.25, 'A crown for whoever keeps going.', 'energy*2', [
-    'rallyCap*2', 'size*1.25', 'energy*1.3 x2', 'rallyCap*2', 'energy*1.05@rally', 'rallyKeep+0.2', 'rallyCap*2',
+    'rallyCap*2', 'hit*1.5', 'energy*1.3 x2', 'rallyCap*2', 'energy*1.05@rally', 'rallyKeep+0.2', 'rallyCap*2',
   ]),
   c('Aql', 3, 'Cyg', 0.12, 'It brings fire home in its claws.', 'balls+1; energy*1.3', [
     'hit*1.4 x2', '!magnet', 'speed*1.25', 'stamina*1.5', 'clean*1.4', 'hit*1.5 x2', 'magnet*1.6', 'energy*1.5 | rallyPow*1.5; active*1.6',
@@ -214,7 +214,7 @@ export interface GateDef {
 
 export const GATES: GateDef[] = [
   { to: 3, name: 'Stop counting', gives: 'You and the Other play together. Longer rallies earn more energy.', text: 'What if neither of you misses?', need: 2 },
-  { to: 4, name: 'Muscle memory', gives: 'Your paddle plays on its own. You earn energy while you’re away.', text: 'Let go and see if the rally stops.', need: 2 },
+  { to: 4, name: 'Muscle memory', gives: 'Your paddle plays on its own. Every hit earns energy, even while you’re away.', text: 'Let go and see if the rally stops.', need: 2 },
   { to: 5, name: 'Close the ring', gives: 'The court curls into a ring. Fit it with paddles and other modules.', text: 'The others have heard the rhythm. Make room for them.', need: 2 },
   { to: 6, name: 'Let them touch', gives: 'The balls merge. You gather matter around a core.', text: 'Two balls brush past each other. Let them come closer.', need: 3 },
   { to: 7, name: 'Ignition', gives: 'The core becomes a star, and you build a shell around it.', text: 'It is heavy enough. It only needs one more push.', need: 2 },
