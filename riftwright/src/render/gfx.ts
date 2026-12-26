@@ -16,7 +16,7 @@ const GRADE = {
 };
 /** One renderer for the whole game; views hand it a scene and a camera. */
 export class Gfx {
-  r: THREE.WebGLRenderer; quality: Quality = 'high'; private comp!: EffectComposer; private pass!: RenderPass; bloom!: UnrealBloomPass; grade!: ShaderPass; w = 1; h = 1; pm: THREE.PMREMGenerator; private slow = 0; scale = 1; auto = true;
+  r: THREE.WebGLRenderer; quality: Quality = 'high'; private comp!: EffectComposer; private pass!: RenderPass; bloom!: UnrealBloomPass; grade!: ShaderPass; w = 1; h = 1; pm: THREE.PMREMGenerator; private slow = 0; scale = 1; auto = true; private busy = false;
   constructor(public canvas: HTMLCanvasElement) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap; this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05; this.r.info.autoReset = false; this.pm = new THREE.PMREMGenerator(this.r); this.make(); this.resize();
     addEventListener('resize', () => this.resize());
@@ -26,9 +26,11 @@ export class Gfx {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.5, 1.05); this.bloom.enabled = this.quality !== 'low'; this.comp.addPass(this.bloom); this.comp.addPass(new OutputPass()); this.grade = new ShaderPass(GRADE); this.comp.addPass(this.grade);
   }
   setQuality(q: Quality) { if (q === this.quality) return; this.quality = q; this.r.shadowMap.enabled = q !== 'low'; this.make(); this.resize(); }
-  resize() { this.w = innerWidth; this.h = innerHeight; const pr = Math.min(devicePixelRatio || 1, this.quality === 'high' ? 2 : this.quality === 'medium' ? 1.25 : 0.8) * this.scale; this.r.setPixelRatio(pr); this.r.setSize(this.w, this.h, false); this.comp.setPixelRatio(pr); this.comp.setSize(this.w, this.h); }
+  resize() { this.w = innerWidth; this.h = innerHeight; const pr = Math.min(devicePixelRatio || 1, this.quality === 'high' ? 2 : this.quality === 'medium' || !this.busy ? 1.5 : 1.25) * (this.busy ? this.scale : 1); this.r.setPixelRatio(pr); this.r.setSize(this.w, this.h, false); this.comp.setPixelRatio(pr); this.comp.setSize(this.w, this.h); }
+  /** Menus draw one mech, so even low quality can afford a sharp picture there. */
+  work(busy: boolean) { if (busy !== this.busy) { this.busy = busy; this.resize(); } }
   /** Lowers internal resolution when frames run long, so combat stays responsive. */
-  pace(ms: number) { if (!this.auto || document.hidden) return; this.slow = this.slow * 0.97 + (ms > 21 ? 1 : 0) * 0.03; if (this.slow > 0.6 && this.scale > 0.55) { this.scale = Math.max(0.55, this.scale - 0.15); this.slow = 0; this.resize(); } }
+  pace(ms: number) { if (!this.auto || document.hidden) return; this.slow = this.slow * 0.97 + (ms > 21 ? 1 : 0) * 0.03; if (this.slow > 0.6 && this.scale > 0.6) { this.scale = Math.max(0.6, this.scale - 0.15); this.slow = 0; this.resize(); } }
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, dt: number) { const a = this.w / this.h; if (Math.abs(cam.aspect - a) > 1e-3) { cam.aspect = a; cam.updateProjectionMatrix(); } this.pass.scene = scene; this.pass.camera = cam; this.r.info.reset(); this.comp.render(dt); }
   /** Small gradient sky used for reflections on metal. */
   env(sky: string, ground: string, sun: string): THREE.Texture {

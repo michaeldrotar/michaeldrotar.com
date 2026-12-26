@@ -1,47 +1,28 @@
-/** Headless balance sweep: npm run balance [runs] */
-import { computeBuild } from '../src/game/build';
-import { makePart, newMech } from '../src/game/economy';
-import { makeOperation, rollBoons } from '../src/game/operation';
-import { STARTERS, applyMission, newSave } from '../src/game/progress';
-import type { Save } from '../src/game/model';
-import type { MissionType } from '../src/data/world';
-import { REGIONS } from '../src/data/world';
+/* Plays whole runs without graphics. usage: tsx scripts/balance.ts [rig|all] [map] [threat] [seeds] [style] */
+import { CHASSIS, PARTS } from '../src/data/parts';
+import { MAP } from '../src/data/maps';
+import type { Mech, Save } from '../src/game/model';
+import { STARTERS, newSave, newMech, makePart } from '../src/game/workshop';
+import { Bot, type Style } from '../src/sim/bot';
 import { World } from '../src/sim/world';
-import { botStep } from '../src/sim/bot';
 
-type Rig = { name: string; region: string; threat: number; chassis: string; parts: Record<string, string>; mark: number; q: number; skills: Record<string, number>; boons: number };
-const sk = (n: number) => ({ hull: n, armor: n, integ: n, dmg: n, rate: n, melee: n, abil: n, energy: n, summon: n, summon2: n >= 3 ? n - 2 : 0, crit: n > 2 ? n - 2 : 0, fieldrep: n > 2 ? 2 : 0, patch: n > 1 ? n - 1 : 0, resist: n > 3 ? n - 2 : 0, master: n > 4 ? 3 : 0, power: n, load: n });
-const rigs: Rig[] = [
-  ...STARTERS.map((s) => ({ name: 'T1 ' + s.id, region: 'rust', threat: 1, chassis: s.chassis, parts: s.parts, mark: 1, q: 1, skills: {}, boons: 0 })),
-  { name: 'T2 paladin', region: 'mire', threat: 1, chassis: 'bulwark', mark: 3, q: 1, skills: sk(2), boons: 2, parts: { head: 'ramskull', armL: 'breaker', armR: 'scrapshield', shoL: 'warhorn', shoR: 'menderbay', back: 'fixer', legs: 'quad', mod1: 'm_plating', mod2: 'm_vamp' } },
-  { name: 'T2 mage', region: 'glass', threat: 1, chassis: 'heron', mark: 4, q: 2, skills: sk(3), boons: 2, parts: { head: 'visor', armR: 'plasmacaster', shoL: 'mortar', shoR: 'teslacoil', back: 'capacitor', legs: 'hoverskirt', mod1: 'm_shock', mod2: 'm_dynamo', mod3: 'm_castshield' } },
-  { name: 'T2 necro', region: 'glass', threat: 1, chassis: 'brood', mark: 4, q: 2, skills: sk(3), boons: 2, parts: { head: 'deathmask', armL: 'nanitefist', shoL: 'dronebay', shoR: 'acidcask', back: 'nanitehive', back2: 'auxreactor', legs: 'quad', mod1: 'm_raise', mod2: 'm_boom' } },
-  { name: 'T3 jugger', region: 'frost', threat: 1, chassis: 'colossus', mark: 5, q: 2, skills: sk(4), boons: 3, parts: { head: 'berserker', armL: 'pilebunker', armR: 'aegismaul', armL2: 'reaperclaw', armR2: 'buzzsaw', shoL: 'bladehalo', shoR: 'warhorn', legs: 'stompers', mod1: 'm_laststand', mod2: 'm_vamp' } },
-  { name: 'T3 siege', region: 'ember', threat: 1, chassis: 'proteus', mark: 5, q: 2, skills: sk(5), boons: 3, parts: { head: 'siegescope', armL: 'thresher', armR: 'railspike', shoL: 'mortar', back: 'silo', legs: 'crawler', mod1: 'm_split', mod2: 'm_giant', mod3: 'm_loader' } },
-  { name: 'T3 mage', region: 'ember', threat: 1, chassis: 'choirframe', mark: 6, q: 2, skills: sk(5), boons: 3, parts: { head: 'oracle', armR: 'cryolance', shoL: 'prism', shoR: 'gravwell', shoL2: 'teslacoil', shoR2: 'judgement', back: 'capacitor', legs: 'hoverskirt', mod1: 'm_echo', mod2: 'm_shock', mod3: 'm_castshield' } },
-  { name: 'T4 titan', region: 'hollow', threat: 1, chassis: 'leviathan', mark: 6, q: 2, skills: sk(5), boons: 4, parts: { head: 'siegescope', armL: 'thresher', armR: 'railspike', armL2: 'autocannon', armR2: 'singer', shoL: 'mortar', shoR: 'swarmrack', shoL2: 'flakbattery', shoR2: 'dome', back: 'silo', legs: 'stompers', mod1: 'm_split', mod2: 'm_giant', mod3: 'm_titan' } },
-  { name: 'T4 lich', region: 'hollow', threat: 3, chassis: 'revenant', mark: 8, q: 3, skills: sk(5), boons: 4, parts: { head: 'psimask', armL: 'voidscepter', armR: 'nanitefist', shoL: 'reclaimer', shoR: 'locusthive', shoL2: 'broodcrown', back: 'necropolis', back2: 'leechtank', legs: 'crawler', mod1: 'm_legion', mod2: 'm_boom', mod3: 'm_vamp', mod4: 'm_droneleech' } },
-];
-const stuck: string[] = [];
-const runs = +(process.argv[2] ?? 2); const only = process.argv[3]; const tOnly = process.argv[4];
-const types: MissionType[] = ['holdout', 'rupture', 'harvest', 'frontline', 'escort', 'hunt', 'boss'];
-for (const rig of rigs) {
-  if (only && !rig.name.includes(only)) continue; const line: string[] = []; let opw = 0;
-  for (const type of types) {
-    if (tOnly && type !== tOnly) continue; let win = 0, time = 0, hull = 0, broke = 0, mats = 0, ms = 0, xp = 0, peak = 0;
-    for (let i = 0; i < runs; i++) {
-      const s: Save = newSave(0, STARTERS[0], 'bot'); s.skills = rig.skills; s.count.ops = 1; for (const r of REGIONS) s.regions[r.id].open = REGIONS.indexOf(r) <= REGIONS.findIndex((x) => x.id === rig.region);
-      const m = newMech(rig.chassis, 'bot', rig.q); m.mark = rig.mark; for (const k in rig.parts) m.parts[k] = makePart(rig.parts[k], rig.q, rig.mark); s.mechs = [m]; s.active = m.uid;
-      const op = makeOperation(s, rig.region, rig.threat, 'normal', 1000 + i * 77); s.op = op; const layer = type === 'boss' ? 6 : 2; const node = { ...op.nodes[0], type, layer, seed: 5000 + i * 13 + types.indexOf(type), elite: false };
-      const extra = type === 'boss' ? rig.boons * 3 + 6 : rig.boons; for (let b = 0; b < extra; b++) { const c = rollBoons(s, op); if (c[0]) op.boons[c[0]] = (op.boons[c[0]] ?? 0) + 1; }
-      if (i === 0 && type === types[0]) { const b = computeBuild(m, s); console.log(`\n== ${rig.name} · ${b.title} · hull ${b.maxHull | 0} dps ${b.dps | 0} armor ${b.armor | 0} load ${b.load}/${b.loadCap | 0} power ${b.draw}/${b.powerCap | 0} spd ${b.speed.toFixed(1)} rating ${b.rating} ${b.issues.join(' ')}`); }
-      const w = new World(s, op, node); const st = { t: 0, mineAfter: false }; const t0 = performance.now(); while (!w.over && w.t < 420) { botStep(w, st); w.step(); w.fx.length = 0; peak = Math.max(peak, w.units.length); while (op.pending > 0) { op.pending--; const c = rollBoons(s, op); if (c[0]) { op.boons[c[0]] = (op.boons[c[0]] ?? 0) + 1; w.rebuild(); } } }
-      if (!w.over) { const f = w.units.filter((u) => u.team === 1 && u.kind !== 'crystal'); stuck.push(`${rig.name}/${type} me(${w.me.x.toFixed(0)},${w.me.z.toFixed(0)}) order ${w.order.t} range ${w.engageRange().toFixed(1)} portals/foes: ` + f.slice(0, 5).map((u) => `${u.type}[${u.x.toFixed(0)},${u.z.toFixed(0)} y${u.y.toFixed(1)} hp${((u.hp / u.maxHp) * 100) | 0}% vis${u.vis} asleep${u.asleep} inv${u.invuln.toFixed(1)} tgt ${u.target?.type || u.target?.kind} d${u.target ? Math.hypot(u.target.x - u.x, u.target.z - u.z).toFixed(0) : '-'}]`).join(' ') + ` n=${f.length} wave ${w.mission.wave} rifts ${w.zones.filter((z) => z.style === 'rift').length}`); }
-      ms += (performance.now() - t0) / (w.t * 60); const r = w.report(); if (r.won) win++; time += w.t; hull += r.hull; broke += r.partsBroken; mats += Object.values(r.mats).reduce((a, b) => a + b, 0); xp += r.xp; applyMission(s, op, r);
-    }
-    line.push(`${type.padEnd(9)} win ${win}/${runs} t ${(time / runs) | 0}s hull ${((hull / runs) * 100) | 0}% broke ${(broke / runs).toFixed(1)} mats ${(mats / runs) | 0} xp ${(xp / runs) | 0} peak ${peak} ${(ms / runs).toFixed(2)}ms/tick`); opw += win;
-  }
-  console.log(line.join('\n'));
+/** chassis, parts, design mark, and combat skill ranks as a fraction of all of them. */
+const RIGS: Record<string, { ch: string; parts: Record<string, string>; mark: number; skill: number }> = {
+  gunner: { ch: STARTERS[0].chassis, parts: STARTERS[0].parts, mark: 1, skill: 0 }, brawler: { ch: STARTERS[1].chassis, parts: STARTERS[1].parts, mark: 1, skill: 0 }, tinkerer: { ch: STARTERS[2].chassis, parts: STARTERS[2].parts, mark: 1, skill: 0 },
+  one: { ch: 'rivet', parts: { head: 'optic', armR: 'rivetgun', back: 'ammorack', legs: 'strider', mod1: 'm_loader' }, mark: 1, skill: 0 }, fist: { ch: 'pugil', parts: { head: 'foreman', armR: 'pilefist', legs: 'treads', mod1: 'm_plating' }, mark: 1, skill: 0 },
+  two: { ch: 'heron', parts: { head: 'crown', armR: 'pulselaser', shoR: 'mortar', shoL: 'swarmrack', back: 'capacitor', legs: 'raptor' }, mark: 2, skill: 0.3 }, twob: { ch: 'bulwark', parts: { head: 'ramskull', armL: 'breaker', armR: 'reaperclaw', shoL: 'warhorn', shoR: 'menderbay', back: 'fixer', legs: 'quad' }, mark: 2, skill: 0.3 },
+  three: { ch: 'rivet', parts: { head: 'oracle', armL: 'cryolance', armR: 'embermaw', shoL: 'gravwell', back: 'blinkdrive', legs: 'crawler' }, mark: 3, skill: 0.6 }, threeb: { ch: 'bulwark', parts: { head: 'halo', armL: 'aegismaul', armR: 'plasmablade', shoL: 'bladehalo', shoR: 'dome', back: 'leechtank', legs: 'mutalegs' }, mark: 3, skill: 0.6 },
+  four: { ch: 'bulwark', parts: { head: 'sovereign', armL: 'voidscepter', armR: 'singer', shoL: 'meteor', shoR: 'broodcrown', back: 'phoenix', legs: 'phasestriders' }, mark: 4, skill: 1 }, fourb: { ch: 'bulwark', parts: { head: 'halo', armL: 'sunbreaker', legs: 'phasestriders', back: 'stormengine' }, mark: 5, skill: 1 },
+  full: { ch: 'rivet', parts: { head: 'optic', armL: 'rivetgun', armR: 'arcwelder', shoL: 'missilepod', back: 'ammorack', legs: 'treads', mod1: 'm_loader' }, mark: 1, skill: 0 },
+};
+/** 'w:mortar' is a plain mech with only that weapon; 'c:prism' is that chassis with starter arms. */
+const solo = (name: string) => { const [k, id] = name.split(':'); if (k === 'c') { const ch = CHASSIS[id]; const parts: Record<string, string> = { legs: 'treads', head: 'optic' }; for (const x of ch.slots) if (x.type === 'arm') parts[x.key] = 'rivetgun'; return { ch: id, parts, mark: 1, skill: 0 }; } const type = PARTS[id].slot; const ch = 'rivet'; const slot = CHASSIS[ch].slots.find((x) => x.type === type)!.key; return { ch, parts: { head: 'optic', legs: 'treads', mod1: 'm_loader', [slot]: id } as Record<string, string>, mark: 1, skill: 0 }; };
+const [which = 'all', map = 'farm', threat = '1', seeds = '2', style = 'focus', markArg, skillArg] = process.argv.slice(2);
+export function rig(name: string, mark?: number, skill?: number): { save: Save; mech: Mech } { const r = RIGS[name] ?? solo(name), s = newSave(1, STARTERS[0], 'bot'); const m = newMech(r.ch, name); for (const k in r.parts) { const slot = CHASSIS[r.ch].slots.find((x) => x.key === k); if (!slot || PARTS[r.parts[k]].slot !== slot.type) throw new Error(`${name}: ${r.parts[k]} does not fit ${k}`); m.parts[k] = makePart(r.parts[k]); } const mk = mark ?? r.mark; for (const k in PARTS) s.marks[k] = mk; for (const k in CHASSIS) s.marks['c:' + k] = mk; const f = skill ?? r.skill; for (const id of ['dmg', 'rate', 'area', 'hull', 'armor', 'crit', 'repair', 'shield', 'haste', 'speed', 'power', 'luck']) s.skills[id] = Math.round(4 * f); s.mechs = [m]; s.active = m.uid; return { save: s, mech: m }; }
+for (const name of which === 'all' ? Object.keys(RIGS) : which.split(',')) for (let k = 0; k < +seeds; k++) {
+  const { save, mech } = rig(name, markArg ? +markArg : undefined, skillArg ? +skillArg : undefined); const w = new World(mech, save, { map, threat: +threat, seed: 100 + k * 37 }); const bot = new Bot(w, style as Style); const t0 = performance.now(); let peak = 0, slow = 0; const marks: string[] = []; let bossT = 0;
+  while (w.endT < 1 && w.t < 1700) { const a = performance.now(); w.step(bot.think()); slow = Math.max(slow, performance.now() - a); w.fx.length = 0; peak = Math.max(peak, w.alive); if (w.dir.boss && !bossT) bossT = w.t; const n = Math.round(w.t * 60); if (n % (3 * 3600) === 0) marks.push(`${n / 3600}m L${w.level()} hp${Math.round((w.me.hp / w.me.max) * 100)} b${Math.round((w.base.hp / w.base.max) * 100)} n${w.alive} k${w.kills}`); }
+  if (process.env.SHORT) { const a = w.arms[0]; console.log(`${name.padEnd(16)} T${PARTS[a.part].tier} ${w.over.padEnd(4)} ${(w.t / 60).toFixed(1).padStart(4)}m L${String(w.level()).padStart(2)} n${String(a.n).padStart(2)} dealt ${String(Math.round(a.dealt / 1000)).padStart(6)}k hurt ${(w.hurt / w.me.max).toFixed(1).padStart(5)} base ${String(Math.round((w.base.hp / w.base.max) * 100)).padStart(3)}% boss ${bossT ? Math.round(w.t - bossT) + 's' : '-'}`); continue; }
+  const dps = w.arms.map((a) => `${a.part}:${a.n}/${Math.round(a.dealt / 1000)}k`).join(' ');
+  console.log(`${name.padEnd(9)} ${MAP[map].name} ${w.over.padEnd(4)} ${(w.t / 60).toFixed(1)}m L${w.level()} kills ${w.kills} hurt ${Math.round(w.hurt)}/${Math.round(w.me.max)} base ${Math.round((w.base.hp / w.base.max) * 100)}% quests ${w.dir.quests.map((q) => (q.won ? '+' : '-') + q.type).join(' ')} ${bossT ? `boss ${Math.round(w.t - bossT)}s ${Math.round(((w.dir.boss?.hp ?? 0) / (w.dir.boss?.max ?? 1)) * 100)}%` : ''} peak ${peak} ${(performance.now() - t0) / 1000 | 0}s cpu max ${slow.toFixed(0)}ms\n   ${marks.join(' | ')}\n   ${dps} ${w.draft.active.join()}`);
 }
-
-if (stuck.length) console.log('STUCK\n' + stuck.join('\n'));

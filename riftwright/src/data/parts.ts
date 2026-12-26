@@ -1,262 +1,314 @@
-import { cost } from './materials';
-import type { ChassisDef, PartDef, PStats, SlotDef, SlotType, Tag, WeaponDef, Flags } from './types';
+import { tierCost } from './materials';
+import type { ChassisDef, Flags, Milestone, PartDef, PStats, SlotDef, SlotType, Tag, Terrain, WeaponDef } from './types';
 
-type Extra = { stats?: PStats; flags?: Flags; weapon?: WeaponDef; ability?: string; icon?: string; bp?: PartDef['bp'] };
+type Extra = { stats?: PStats; flags?: Flags; weapon?: WeaponDef; ability?: string; icon?: string; milestones?: PartDef['milestones']; grip?: Terrain[] };
 const P: PartDef[] = [];
-const part = (
-  slot: SlotType, tier: 1 | 2 | 3 | 4, id: string, name: string, tags: string, c: string,
-  load: number, draw: number, integ: number, desc: string, x: Extra = {},
-) => P.push({ slot, tier, id, name, tags: tags.split(' ').filter(Boolean) as Tag[], cost: cost(c), load, draw, integ, desc, bp: 'drop', ...x });
+const ICON: Record<SlotType, string> = { head: 'cyber-eye', arm: 'mechanical-arm', shoulder: 'missile-launcher', back: 'battery-pack', legs: 'robot-leg', mod: 'processor' };
+const part = (slot: SlotType, tier: 1 | 2 | 3 | 4, id: string, name: string, tags: string, weight: number, desc: string, x: Extra = {}) => {
+  const t = tags.split(' ') as Tag[]; P.push({ slot, tier, id, name, tags: t, weight, desc, cost: tierCost(tier, t[0], slot === 'mod' ? 0.6 : 1), icon: ICON[slot], ...x });
+};
+/** "Name|What it does|count+2 dmg*1.3" */
+const ms = (...s: [string, string, string]) => s.map((t) => {
+  const [name, text, ops] = t.split('|'); const m: Milestone = { name, text };
+  for (const o of ops.split(' ')) { const r = /^([a-z]+)([+*])([\d.-]+)$/i.exec(o); if (!r) throw new Error('bad milestone ' + t); const k = r[1] as keyof WeaponDef; if (r[2] === '+') (m.add ??= {})[k] = +r[3]; else (m.mul ??= {})[k] = +r[3]; }
+  return m;
+}) as [Milestone, Milestone, Milestone];
 
 /* ───────────── ARMS ───────────── */
-part('arm', 1, 'rivetgun', 'Rivet Gun', 'works siege', 'fer30 cop12', 9, 4, 70, 'A construction rivet driver with the safety filed off. Quick, honest, cheap to replace.',
-  { bp: 'start', weapon: { kind: 'gun', dt: 'kin', dmg: 6, rate: 2.9, range: 10, speed: 34, spread: 0.05 } });
-part('arm', 1, 'scattergun', 'Scattergun', 'brawl', 'fer36 cop10', 11, 4, 80, 'Seven pellets of loose scrap. Devastating when you are close enough to regret it.',
-  { bp: 'start', weapon: { kind: 'gun', dt: 'kin', dmg: 3.4, rate: 0.95, range: 6.8, speed: 32, pellets: 7, spread: 0.36, knock: 1.2 } });
-part('arm', 1, 'pilefist', 'Pile Fist', 'brawl', 'fer42 cop8', 13, 4, 110, 'A hydraulic fist. Knocks lighter aliens off their feet.',
-  { bp: 'start', ability: 'haymaker', weapon: { kind: 'melee', dt: 'kin', dmg: 17, rate: 1.05, range: 3.2, arc: 1.5, knock: 3 } });
-part('arm', 1, 'buzzsaw', 'Buzzsaw', 'brawl works', 'fer34 cop16', 11, 6, 90, 'Fast circular saw that chews through everything in a wide sweep.',
-  { bp: 'start', weapon: { kind: 'melee', dt: 'kin', dmg: 6.6, rate: 2.9, range: 3, arc: 2.1, mine: 0.3 } });
-part('arm', 1, 'arcwelder', 'Arc Welder', 'arcane hive', 'fer20 cop30', 8, 7, 65, 'Shop welder run at triple voltage. The arc jumps between nearby targets.',
-  { bp: 'start', ability: 'chainarc', weapon: { kind: 'chain', dt: 'arc', dmg: 8, rate: 1.25, range: 8.5, chain: 2 } });
-part('arm', 1, 'blowtorch', 'Blowtorch', 'arcane works', 'fer24 cop22', 8, 6, 65, 'Short cone of flame. Sets targets burning.',
-  { bp: 'start', weapon: { kind: 'cone', dt: 'therm', dmg: 2.4, rate: 5, range: 5.6, arc: 0.7, status: 'burn', statusAmt: 0.35 } });
-part('arm', 1, 'scrapshield', 'Scrap Bulwark', 'aegis', 'fer52 cop6', 16, 3, 190, 'A door. A very thick door. Reduces damage from the front.',
-  { bp: 'start', ability: 'shieldwall', stats: { armor: 6 }, flags: { frontGuard: 0.18 }, weapon: { kind: 'melee', dt: 'kin', dmg: 12, rate: 0.85, range: 2.9, arc: 1.3, knock: 2 } });
-part('arm', 1, 'baton', 'Swarm Baton', 'hive', 'fer18 cop28', 6, 6, 60, 'Signal wand. Whatever it paints, your machines tear apart.',
-  { bp: 'start', ability: 'focusfire', stats: { summon: 0.12 }, weapon: { kind: 'homing', dt: 'arc', dmg: 9, rate: 1.1, range: 9.5, speed: 20 } });
-part('arm', 1, 'drill', 'Mining Drill', 'works brawl', 'fer38 cop14', 12, 5, 100, 'Chews ore fast and does not much care whether the ore is alive.',
-  { bp: 'start', stats: { harvest: 0.25 }, weapon: { kind: 'melee', dt: 'kin', dmg: 7.5, rate: 2.2, range: 2.9, arc: 0.9, mine: 1 } });
+part('arm', 1, 'rivetgun', 'Rivet Gun', 'works siege', 9, 'A construction rivet driver with the safety filed off. Quick, honest, cheap to replace.', { icon: 'nails',
+  weapon: { kind: 'gun', aim: 'near', dt: 'kin', dmg: 7, rate: 3, range: 13, speed: 34, spread: 0.05, count: 1 },
+  milestones: ms('Double Feed|Fires two rivets at once|count+1', 'Through-Rivets|Rivets pass through 3 aliens|pierce+3 dmg*1.25', 'Storm of Rivets|Twice the rate of fire and one more rivet|rate*2 count+1') });
+part('arm', 1, 'scattergun', 'Scattergun', 'brawl siege', 11, 'Seven pellets of loose scrap. Devastating when you are close enough to regret it.', { icon: 'shotgun',
+  weapon: { kind: 'gun', aim: 'near', dt: 'kin', dmg: 5.6, rate: 1.1, range: 8.5, speed: 32, count: 7, spread: 0.42, knock: 1.4 },
+  milestones: ms('Double Barrel|Six more pellets|count+6', 'Dragon Shells|Pellets set aliens on fire|status+1 amt+0.35 dmg*1.3', 'Breach Load|Pellets pierce and hit twice as hard|pierce+2 dmg*2') });
+part('arm', 1, 'pilefist', 'Pile Fist', 'brawl', 13, 'A hydraulic fist. Knocks lighter aliens off their feet.', { icon: 'mailed-fist',
+  weapon: { kind: 'melee', aim: 'near', dt: 'kin', dmg: 26, rate: 1.15, range: 4.4, arc: 1.7, knock: 3 },
+  milestones: ms('Haymaker|Every third punch hits for triple|nth+3', 'Shockwave|Punches burst on impact|splash+2.6 dmg*1.25', 'Freight Fist|Twice the damage, and it stuns|dmg*2 stun+0.6') });
+part('arm', 1, 'buzzsaw', 'Buzzsaw', 'brawl works', 11, 'Fast circular saw that chews through everything in a wide sweep.', { icon: 'circular-saw',
+  weapon: { kind: 'melee', aim: 'near', dt: 'kin', dmg: 7.5, rate: 3.2, range: 4, arc: 2.3 },
+  milestones: ms('Wider Blade|Cuts all the way around you|arc*2.6', 'Bone Teeth|Repairs you for 3% of its damage|leech+0.03 dmg*1.4', 'Runaway Motor|Twice the speed, longer reach|rate*2 range*1.3') });
+part('arm', 1, 'arcwelder', 'Arc Welder', 'arcane hive', 8, 'Shop welder run at triple voltage. The arc jumps between nearby targets.', { icon: 'lightning-arc',
+  weapon: { kind: 'chain', aim: 'near', dt: 'arc', dmg: 21, rate: 1.8, range: 11, chain: 4 },
+  milestones: ms('Long Lead|Jumps to 3 more aliens|chain+3', 'Overload|Shocked aliens stop for a moment|stun+0.45 dmg*1.3', 'Thunderhead|Two arcs at once, each stronger|count+1 dmg*1.5') });
+part('arm', 1, 'blowtorch', 'Blowtorch', 'arcane works', 8, 'Short cone of flame. Sets targets burning.', { icon: 'flamethrower',
+  weapon: { kind: 'cone', aim: 'fresh', dt: 'therm', dmg: 2.8, rate: 5, range: 7, arc: 0.75, status: 'burn', amt: 0.4 },
+  milestones: ms('Wide Nozzle|A much wider flame|arc*1.8', 'White Heat|Longer flame, twice the burn|range*1.35 amt*2', 'Everything Burns|Double damage, and the ground stays lit|dmg*2 pool+0.35') });
+part('arm', 1, 'scrapshield', 'Scrap Bulwark', 'aegis', 16, 'A door. A very thick door.', { icon: 'shield-bash', stats: { armor: 6, resist: 0.05 },
+  weapon: { kind: 'melee', aim: 'near', dt: 'kin', dmg: 26, rate: 0.95, range: 4, arc: 1.7, knock: 3.4 },
+  milestones: ms('Slammed Door|Wider bash that stuns|arc*1.5 stun+0.5', 'Ringing Steel|Every bash gives you a small shield|shield+5 dmg*1.4', 'Closing Time|Bashes throw everything back, hard|knock*2.5 dmg*2 splash+2') });
+part('arm', 1, 'baton', 'Swarm Baton', 'hive', 6, 'Signal wand. Whatever it paints, your machines tear apart.', { icon: 'convergence-target', stats: { summon: 0.12 },
+  weapon: { kind: 'homing', aim: 'big', dt: 'arc', dmg: 21, rate: 1.5, range: 13, speed: 20, count: 1 },
+  milestones: ms('Triplets|Three bolts instead of one|count+2', 'Painted|Bolts shock what they hit|status+3 amt+0.5 dmg*1.3', 'Grand Finale|Bolts burst on impact and hit harder|splash+2 dmg*1.7') });
+part('arm', 1, 'drill', 'Mining Drill', 'works brawl', 12, 'Meant for ore. Does not much care whether the ore is alive.', { icon: 'drill',
+  weapon: { kind: 'melee', aim: 'big', dt: 'kin', dmg: 10, rate: 2.5, range: 3.9, arc: 1, ramp: 0.8 },
+  milestones: ms('Core Bit|Longer, and corrodes armor|range*1.35 status+4 amt+1', 'Deep Bore|Ramps up much higher on one target|ramp+1.6', 'Strike the Mother Lode|Double damage in a wider arc|dmg*2 arc*1.6') });
 
-part('arm', 2, 'autocannon', 'Autocannon', 'siege', 'fer60 tit18 cop20', 17, 9, 110, 'Belt-fed 40 mm. Steady, punchy, long legs.',
-  { bp: 'shop', weapon: { kind: 'gun', dt: 'kin', dmg: 15, rate: 1.8, range: 11.5, speed: 40, spread: 0.03, size: 1.3 } });
-part('arm', 2, 'breaker', 'Breaker Hammer', 'brawl', 'fer90 tit22 chi20', 24, 8, 170, 'Demolition hammer. Every swing lands on a crowd, not a target.',
-  { ability: 'slam', weapon: { kind: 'melee', dt: 'kin', dmg: 44, rate: 0.68, range: 3.7, arc: 2.6, knock: 3.5 } });
-part('arm', 2, 'cryojet', 'Cryo Sprayer', 'arcane', 'fer40 tit14 lum20 res12', 13, 11, 90, 'Coolant cone. Slows, then freezes solid.',
-  { ability: 'flashfreeze', weapon: { kind: 'cone', dt: 'cryo', dmg: 4, rate: 5, range: 6.8, arc: 0.6, status: 'chill', statusAmt: 0.16 } });
-part('arm', 2, 'pulselaser', 'Pulse Laser', 'arcane siege', 'cop40 lum30 tit10', 12, 13, 85, 'Continuous beam that gets hotter the longer it stays on one target.',
-  { weapon: { kind: 'beam', dt: 'therm', dmg: 2.7, rate: 8, range: 10.5, ramp: 1.4 } });
-part('arm', 2, 'plasmacaster', 'Plasma Caster', 'arcane', 'cop36 lum24 ich30', 15, 13, 95, 'Lobs unstable orbs that splash on impact.',
-  { weapon: { kind: 'gun', dt: 'therm', dmg: 20, rate: 1.05, range: 10.5, speed: 21, splash: 2.4, size: 2 } });
-part('arm', 2, 'spitter', 'Bile Projector', 'grave arcane', 'res30 ich40 chi24', 13, 9, 95, 'A Brood gland in a steel jacket. Corrodes armor off anything it touches.',
-  { ability: 'acidpool', weapon: { kind: 'lob', dt: 'bio', dmg: 17, rate: 1.05, range: 10, speed: 17, splash: 2, status: 'corrode', statusAmt: 1 } });
-part('arm', 2, 'harpoon', 'Grapple Harpoon', 'brawl shade', 'fer56 tit16 sin8', 16, 8, 120, 'Barbed line on a dockyard winch. Bring them to you.',
-  { ability: 'hook', weapon: { kind: 'gun', dt: 'kin', dmg: 25, rate: 0.95, range: 8.5, speed: 38, pierce: 1, size: 1.4 } });
-part('arm', 2, 'nanitefist', 'Nanite Gauntlet', 'grave hive', 'cop30 ich40 sin10 lum10', 12, 11, 95, 'Seeds its victims with nanites. Some of them get back up, on your side.',
-  { ability: 'infest', stats: { summon: 0.1 }, weapon: { kind: 'homing', dt: 'bio', dmg: 14, rate: 1.4, range: 8.5, speed: 18, raise: 0.12 } });
-part('arm', 2, 'reaperclaw', 'Reaper Claw', 'brawl grave', 'chi50 sin16 fer40', 17, 7, 140, 'Brood scythe-limb wired to a hydraulic elbow. Drinks what it cuts.',
-  { ability: 'rend', weapon: { kind: 'melee', dt: 'bio', dmg: 19, rate: 1.6, range: 3.5, arc: 1.8, leech: 0.06 } });
+part('arm', 2, 'autocannon', 'Autocannon', 'siege', 17, 'Belt-fed 40 mm. Steady, punchy, long legs.', { icon: 'cannon',
+  weapon: { kind: 'gun', aim: 'big', dt: 'kin', dmg: 23, rate: 1.9, range: 15, speed: 40, spread: 0.03, size: 1.3, count: 1 },
+  milestones: ms('High Explosive|Shells burst on impact|splash+2.2', 'Twin Mount|Fires two shells|count+1', 'Fortress Gun|Double damage, longer reach|dmg*2 range*1.25') });
+part('arm', 2, 'breaker', 'Breaker Hammer', 'brawl', 24, 'Demolition hammer. Every swing lands on a crowd, not a target.', { icon: 'thor-hammer',
+  weapon: { kind: 'melee', aim: 'pack', dt: 'kin', dmg: 56, rate: 0.75, range: 5, arc: 2.6, knock: 3.5 },
+  milestones: ms('Ground Slam|Hits all the way around and stuns|arc*2.5 stun+0.5', 'Aftershock|A second shockwave follows each swing|splash+3.5', 'Demolition|Double damage, much faster|dmg*2 rate*1.4') });
+part('arm', 2, 'cryojet', 'Cryo Sprayer', 'arcane', 13, 'Coolant cone. Slows, then freezes solid.', { icon: 'ice-spear',
+  weapon: { kind: 'cone', aim: 'fresh', dt: 'cryo', dmg: 4.4, rate: 5, range: 8.5, arc: 0.7, status: 'chill', amt: 0.16 },
+  milestones: ms('Fan Nozzle|A much wider spray|arc*1.8', 'Deep Freeze|Frozen aliens stay frozen twice as long|freeze+1 dmg*1.4', 'Absolute Zero|Double damage and reach|dmg*2 range*1.4') });
+part('arm', 2, 'pulselaser', 'Pulse Laser', 'arcane siege', 12, 'Continuous beam that gets hotter the longer it stays on one target.', { icon: 'laser-turret',
+  weapon: { kind: 'beam', aim: 'big', dt: 'therm', dmg: 3.7, rate: 8, range: 14, ramp: 1.4, count: 1 },
+  milestones: ms('Split Lens|Two beams on two targets|count+1', 'Burn Through|The beam passes through everything in line|pierce+20', 'Sunlance|Ramps twice as high, double damage|ramp*2 dmg*2') });
+part('arm', 2, 'plasmacaster', 'Plasma Caster', 'arcane', 15, 'Lobs unstable orbs that splash on impact.', { icon: 'plasma-bolt',
+  weapon: { kind: 'gun', aim: 'pack', dt: 'therm', dmg: 28, rate: 1.15, range: 13, speed: 21, splash: 2.6, size: 2, count: 1 },
+  milestones: ms('Unstable Core|Much bigger blasts|splash*1.6', 'Triple Cast|Three orbs in a fan|count+2 spread+0.3', 'Small Suns|Double damage, and blasts leave fire|dmg*2 pool+0.4') });
+part('arm', 2, 'spitter', 'Bile Projector', 'grave arcane', 13, 'A Brood gland in a steel jacket. Corrodes armor off anything it touches.', { icon: 'acid-blob',
+  weapon: { kind: 'lob', aim: 'fresh', dt: 'bio', dmg: 20, rate: 1.1, range: 13, speed: 17, splash: 2.2, status: 'corrode', amt: 1, count: 1 },
+  milestones: ms('Puddles|Leaves acid on the ground|pool+0.4', 'Second Gland|Two more globs each time|count+2', 'Melt|Double damage, corrodes twice as fast|dmg*2 amt*2') });
+part('arm', 2, 'harpoon', 'Grapple Harpoon', 'brawl shade', 16, 'Barbed line on a dockyard winch. Bring them to you.', { icon: 'harpoon-chain',
+  weapon: { kind: 'gun', aim: 'big', dt: 'kin', dmg: 44, rate: 1.1, range: 13, speed: 38, pierce: 1, size: 1.4, pull: 2.5, count: 1 },
+  milestones: ms('Barbed|Always a critical hit on healthy aliens|crit+0.5', 'Longline|Pierces 5 aliens and drags them all|pierce+4 pull*1.6', 'Whaler|Three harpoons, each stronger|count+2 spread+0.25 dmg*1.3') });
+part('arm', 2, 'nanitefist', 'Nanite Gauntlet', 'grave hive', 12, 'Seeds its victims with nanites. Some of them get back up, on your side.', { icon: 'raise-zombie', stats: { summon: 0.1 },
+  weapon: { kind: 'homing', aim: 'weak', dt: 'bio', dmg: 22, rate: 1.6, range: 12, speed: 18, raise: 0.14, count: 1 },
+  milestones: ms('Two Hands|Two swarms at once|count+1', 'Persuasive|Twice the chance to raise the dead|raise*2 dmg*1.3', 'Good Morning|Double damage; one kill in two gets up|dmg*2 raise+0.22') });
+part('arm', 2, 'reaperclaw', 'Reaper Claw', 'brawl grave', 17, 'Brood scythe-limb wired to a hydraulic elbow. Drinks what it cuts.', { icon: 'claw-slashes',
+  weapon: { kind: 'melee', aim: 'weak', dt: 'bio', dmg: 24, rate: 1.7, range: 4.7, arc: 1.9, leech: 0.03 },
+  milestones: ms('Long Limb|Longer reach, wider cut|range*1.3 arc*1.4', 'Thirst|Repairs twice as much|leech*2 dmg*1.25', 'Harvest|Double damage; finishes the nearly dead|dmg*2 execute+0.2') });
 
-part('arm', 3, 'thresher', 'Thresher Gatling', 'siege', 'tit60 xen14 cop50 fer90', 29, 17, 170, 'Six barrels. Spins up to an absurd rate of fire while the trigger stays down.',
-  { ability: 'overheat', weapon: { kind: 'gun', dt: 'kin', dmg: 8.6, rate: 4.4, range: 11, speed: 42, spread: 0.08, ramp: 1.1 } });
-part('arm', 3, 'railspike', 'Railspike', 'siege shade', 'tit50 lum40 xen18', 27, 21, 130, 'Accelerates a tungsten spike through a whole line of aliens.',
-  { ability: 'railshot', weapon: { kind: 'gun', dt: 'kin', dmg: 64, rate: 0.55, range: 15, speed: 80, pierce: 6, size: 1.7 } });
-part('arm', 3, 'plasmablade', 'Plasma Blade', 'shade brawl', 'lum40 xen16 cry14', 18, 18, 130, 'A sheet of contained plasma. Silent until it is not.',
-  { ability: 'bladerush', stats: { crit: 0.08 }, weapon: { kind: 'melee', dt: 'therm', dmg: 31, rate: 1.7, range: 3.9, arc: 2.2 } });
-part('arm', 3, 'pilebunker', 'Pilebunker', 'brawl siege', 'tit70 fer120 emb12', 34, 14, 230, 'One explosive stake. One target. One very short conversation.',
-  { ability: 'bunkershot', weapon: { kind: 'melee', dt: 'kin', dmg: 98, rate: 0.55, range: 3.9, arc: 0.8, knock: 5 } });
-part('arm', 3, 'aegismaul', 'Aegis Maul', 'aegis brawl', 'tit60 lum34 psi8', 28, 15, 240, 'Blessed by a very superstitious welder. Each hit patches your own plating.',
-  { ability: 'sanctify', stats: { healing: 0.1 }, weapon: { kind: 'melee', dt: 'arc', dmg: 48, rate: 0.95, range: 3.6, arc: 2, heal: 0.006 } });
-part('arm', 3, 'cryolance', 'Cryolance', 'arcane siege', 'cry34 lum30 tit30', 20, 19, 120, 'Freezing beam that shatters whatever it finishes.',
-  { flags: { shatter: 1 }, weapon: { kind: 'beam', dt: 'cryo', dmg: 4.4, rate: 8, range: 11.5, ramp: 1, status: 'chill', statusAmt: 0.05 } });
-part('arm', 3, 'embermaw', 'Ember Maw', 'arcane brawl', 'emb34 tit30 cop60', 23, 17, 160, 'Breathes a wall of liquid emberite.',
-  { stats: { therm: 0.1 }, flags: { wildfire: 1 }, weapon: { kind: 'cone', dt: 'therm', dmg: 8, rate: 5, range: 7.6, arc: 0.85, status: 'burn', statusAmt: 0.4 } });
+part('arm', 3, 'thresher', 'Thresher Gatling', 'siege', 29, 'Six barrels. Spins up to an absurd rate of fire.', { icon: 'minigun',
+  weapon: { kind: 'gun', aim: 'near', dt: 'kin', dmg: 12, rate: 5.6, range: 15, speed: 42, spread: 0.1, ramp: 1, count: 1 },
+  milestones: ms('Hot Barrels|Spins up twice as far|ramp*2', 'Tracer Rounds|Bullets pierce and ignite|pierce+2 status+1 amt+0.2', 'Lead Weather|Double the bullets|count+1 spread+0.08 dmg*1.2') });
+part('arm', 3, 'railspike', 'Railspike', 'siege shade', 27, 'Accelerates a tungsten spike through a whole line of aliens.', { icon: 'bullet-impacts',
+  weapon: { kind: 'gun', aim: 'big', dt: 'kin', dmg: 92, rate: 0.6, range: 20, speed: 80, pierce: 6, size: 1.7, count: 1 },
+  milestones: ms('Hairline|+30% critical chance|crit+0.3', 'Capacitor Bank|Fires much faster|rate*1.6', 'Through the World|Pierces everything, double damage|pierce+40 dmg*2') });
+part('arm', 3, 'plasmablade', 'Plasma Blade', 'shade brawl', 18, 'A sheet of contained plasma. Silent until it is not.', { icon: 'energy-sword', stats: { crit: 0.08 },
+  weapon: { kind: 'melee', aim: 'near', dt: 'therm', dmg: 40, rate: 1.8, range: 5.2, arc: 2.3 },
+  milestones: ms('Flashing Edge|+25% critical chance|crit+0.25', 'Dancing Blade|Cuts all the way around, faster|arc*2.7 rate*1.25', 'Sheet Lightning|Double damage, much longer|dmg*2 range*1.4') });
+part('arm', 3, 'pilebunker', 'Pilebunker', 'brawl siege', 34, 'One explosive stake. One target. One very short conversation.', { icon: 'spiral-thrust',
+  weapon: { kind: 'melee', aim: 'big', dt: 'kin', dmg: 120, rate: 0.6, range: 5, arc: 0.9, knock: 5 },
+  milestones: ms('Blast Stake|The stake explodes|splash+3', 'Second Stake|Fires twice as often|rate*1.8', 'Last Word|Double damage; stuns even giants|dmg*2 stun+1.2') });
+part('arm', 3, 'aegismaul', 'Aegis Maul', 'aegis brawl', 28, 'Blessed by a very superstitious welder. Each hit patches your own plating.', { icon: 'flanged-mace', stats: { healing: 0.1 },
+  weapon: { kind: 'melee', aim: 'pack', dt: 'arc', dmg: 58, rate: 1, range: 4.9, arc: 2.2, heal: 1.2 },
+  milestones: ms('Blessed Weld|Each hit repairs more|heal*2', 'Radiance|Swings burst with light|splash+3 dmg*1.2', 'Sermon|Double damage, and each swing shields you|dmg*2 shield+10') });
+part('arm', 3, 'cryolance', 'Cryolance', 'arcane siege', 20, 'Freezing beam that shatters whatever it finishes.', { icon: 'frozen-arrow', flags: { shatter: 1 },
+  weapon: { kind: 'beam', aim: 'big', dt: 'cryo', dmg: 5.6, rate: 8, range: 15, ramp: 1, status: 'chill', amt: 0.05, count: 1 },
+  milestones: ms('Forked Lance|Two beams on two targets|count+1', 'Permafrost|Freezes twice as fast, and longer|amt*2 freeze+0.8', 'Glacier Line|Passes through everything, double damage|pierce+20 dmg*2') });
+part('arm', 3, 'embermaw', 'Ember Maw', 'arcane brawl', 23, 'Breathes a wall of liquid emberite.', { icon: 'dragon-breath', stats: { therm: 0.1 },
+  weapon: { kind: 'cone', aim: 'pack', dt: 'therm', dmg: 9.5, rate: 5, range: 9.5, arc: 0.9, status: 'burn', amt: 0.45 },
+  milestones: ms('Wide Jaw|A much wider breath|arc*1.8', 'Slag|The ground keeps burning|pool+0.4', 'Dragon|Double damage and longer reach|dmg*2 range*1.35') });
 
-part('arm', 4, 'voidscepter', 'Void Scepter', 'arcane grave', 'vgl24 psi30 rif30', 24, 26, 170, 'Bolts of nothing that hunt on their own. Do not look at the tip.',
-  { bp: 'boss', ability: 'voidrift', weapon: { kind: 'homing', dt: 'void', dmg: 44, rate: 1.7, range: 12, speed: 21, pierce: 2, size: 1.5 } });
-part('arm', 4, 'sunbreaker', 'Sunbreaker', 'aegis arcane', 'apx1 emb50 lum80 tit60', 38, 27, 300, 'A hammer with a small star in it. The star is angry.',
-  { bp: 'boss', ability: 'sunfall', weapon: { kind: 'melee', dt: 'therm', dmg: 108, rate: 0.8, range: 4.3, arc: 2.6, splash: 3, knock: 3, status: 'burn', statusAmt: 0.5 } });
-part('arm', 4, 'worldsaw', 'Worldsaw', 'brawl works', 'apx1 xen60 tit120', 40, 25, 320, 'Cut from the teeth of the Maw. Mines mountains, removes legs.',
-  { bp: 'boss', ability: 'whirl', stats: { harvest: 0.4 }, weapon: { kind: 'melee', dt: 'kin', dmg: 26, rate: 4, range: 4, arc: 2.8, leech: 0.03, mine: 2 } });
-part('arm', 4, 'singer', 'Choirsong Rail', 'shade siege', 'apx1 psi40 lum90', 26, 28, 180, 'Every shot is a note. Every fourth note is fatal.',
-  { bp: 'boss', ability: 'railshot', flags: { fourthShot: 1 }, stats: { crit: 0.12 }, weapon: { kind: 'gun', dt: 'void', dmg: 70, rate: 0.95, range: 15.5, speed: 90, pierce: 8, size: 1.8 } });
+part('arm', 4, 'voidscepter', 'Void Scepter', 'arcane grave', 24, 'Bolts of nothing that hunt on their own. Do not look at the tip.', { icon: 'orb-wand',
+  weapon: { kind: 'homing', aim: 'big', dt: 'void', dmg: 54, rate: 1.8, range: 16, speed: 21, pierce: 2, size: 1.5, count: 1 },
+  milestones: ms('Three Wishes|Three bolts|count+2', 'Hungry|Bolts pull aliens in as they pass|pull+2 pierce+3', 'Nothing At All|Double damage, and it bursts|dmg*2 splash+2.5') });
+part('arm', 4, 'sunbreaker', 'Sunbreaker', 'aegis arcane', 38, 'A hammer with a small star in it. The star is angry.', { icon: 'sunbeams',
+  weapon: { kind: 'melee', aim: 'pack', dt: 'therm', dmg: 140, rate: 0.9, range: 5.8, arc: 2.8, splash: 3, knock: 3, status: 'burn', amt: 0.5 },
+  milestones: ms('Corona|Much bigger blasts|splash*1.7', 'Daybreak|Swings faster and heals you|rate*1.5 heal+2', 'Supernova|Double damage, burning ground|dmg*2 pool+0.5') });
+part('arm', 4, 'worldsaw', 'Worldsaw', 'brawl works', 40, 'Cut from the teeth of the Maw. Fells mountains, removes legs.', { icon: 'spinning-blades',
+  weapon: { kind: 'melee', aim: 'near', dt: 'kin', dmg: 34, rate: 4.2, range: 5.6, arc: 2.8, leech: 0.012 },
+  milestones: ms('Worldspin|Cuts all the way around you|arc*2.5', 'Deep Teeth|Tears armor away, hits harder|status+4 amt+1 dmg*1.4', 'Continental|Double damage, enormous reach|dmg*2 range*1.35') });
+part('arm', 4, 'singer', 'Choirsong Rail', 'shade siege', 26, 'Every shot is a note. Every fourth note is fatal.', { icon: 'crystal-shine', stats: { crit: 0.12 },
+  weapon: { kind: 'gun', aim: 'big', dt: 'void', dmg: 80, rate: 1, range: 21, speed: 90, pierce: 8, size: 1.8, nth: 4, count: 1 },
+  milestones: ms('Harmony|Two notes at once|count+1 spread+0.1', 'Allegro|Sings much faster|rate*1.6', 'Requiem|Double damage, pierces everything|dmg*2 pierce+40') });
 
 /* ───────────── SHOULDERS ───────────── */
-part('shoulder', 1, 'missilepod', 'Missile Pod', 'siege', 'fer28 cop22', 10, 6, 55, 'Eight dumb rockets, one dumb target area.', { bp: 'start', ability: 'missiles' });
-part('shoulder', 1, 'dronebay', 'Drone Bay', 'hive', 'fer26 cop30', 11, 8, 60, 'Launches gun drones that orbit you and shoot whatever you shoot.', { bp: 'start', ability: 'drones', stats: { summonCap: 1 } });
-part('shoulder', 1, 'turretkit', 'Turret Kit', 'hive works siege', 'fer40 cop20', 12, 6, 60, 'Folds out into a sentry gun.', { bp: 'start', ability: 'turret' });
-part('shoulder', 1, 'shieldproj', 'Shield Projector', 'aegis', 'fer24 cop28', 9, 7, 70, 'Wraps the mech in a temporary shield.', { bp: 'start', ability: 'barrier', stats: { shield: 25 } });
-part('shoulder', 1, 'minelayer', 'Mine Layer', 'works siege', 'fer32 cop18', 11, 5, 60, 'Scatters proximity mines behind you.', { ability: 'mines' });
-part('shoulder', 1, 'decoy', 'Decoy Launcher', 'shade', 'fer18 cop30', 7, 6, 45, 'Inflatable mech. Surprisingly convincing to a skitterling.', { ability: 'decoy' });
-part('shoulder', 2, 'mortar', 'Siege Mortar', 'siege', 'fer70 tit16 cop20', 20, 9, 85, 'Slow shell, large hole, long fire.', { bp: 'shop', ability: 'mortar' });
-part('shoulder', 2, 'swarmrack', 'Swarm Rack', 'siege hive', 'fer50 cop50 lum12', 16, 12, 75, 'Micro-missiles that pick their own targets.', { ability: 'swarm' });
-part('shoulder', 2, 'teslacoil', 'Tesla Coil', 'arcane', 'cop60 lum20', 14, 13, 80, 'Zaps anything that wanders close. Vent it for a big discharge.', { ability: 'teslaburst', flags: { teslaAura: 1 } });
-part('shoulder', 2, 'menderbay', 'Mender Bay', 'aegis hive', 'cop50 res30 lum10', 14, 11, 80, 'Launches a repair drone that welds you back together mid-fight.', { ability: 'mender', stats: { healing: 0.1 } });
-part('shoulder', 2, 'frostnova', 'Frost Emitter', 'arcane aegis', 'lum24 tit14 res20', 13, 11, 80, 'Flash-freezes everything around you.', { ability: 'frostnova' });
-part('shoulder', 2, 'flakbattery', 'Flak Battery', 'aegis siege', 'fer60 tit20 cop24', 18, 9, 110, 'Shoots incoming projectiles out of the air.', { ability: 'flakburst', flags: { flak: 1 } });
-part('shoulder', 2, 'warhorn', 'War Horn', 'brawl aegis', 'fer50 chi40 sin8', 15, 6, 120, 'Everything on the field now hates you specifically.', { ability: 'warhorn', stats: { armor: 6 } });
-part('shoulder', 2, 'acidcask', 'Acid Cask', 'grave arcane', 'ich50 res30 chi20', 14, 8, 75, 'Throws a drum of refined bile.', { ability: 'acidcask' });
-part('shoulder', 2, 'dockarm', 'Dock Manipulator', 'works', 'fer60 cop30 tit10', 16, 7, 100, 'A second pair of hands. Mines while you fight and hands you what falls.', { ability: 'scavenge', stats: { harvest: 0.3, magnet: 2 } });
-part('shoulder', 3, 'gravwell', 'Gravity Well', 'arcane grave', 'rif16 lum40 xen12', 22, 20, 110, 'Folds space into a point. Everything nearby falls in.', { ability: 'gravwell' });
-part('shoulder', 3, 'bladehalo', 'Blade Halo', 'brawl shade', 'tit60 xen14 sin14', 22, 14, 130, 'Saw blades on a magnetic orbit.', { ability: 'bladehalo', flags: { orbitals: 2 } });
-part('shoulder', 3, 'prism', 'Prism Battery', 'arcane siege', 'lum70 cry20 xen10', 23, 22, 100, 'A sweeping cutting laser fired from the shoulder.', { ability: 'prismbeam' });
-part('shoulder', 3, 'locusthive', 'Locust Hive', 'hive grave', 'chi90 ich80 sin24 xen8', 21, 15, 120, 'Uncaps a hive. The locusts do not live long, but they live loudly.', { ability: 'locusts', stats: { summon: 0.12 } });
-part('shoulder', 3, 'reclaimer', 'Reclaimer Obelisk', 'grave', 'psi14 ich90 rif10', 22, 18, 130, 'Broadcasts a waking signal to the recently dead.', { ability: 'reclaim', stats: { summonCap: 1 } });
-part('shoulder', 3, 'judgement', 'Judgement Lance', 'aegis arcane', 'lum60 psi14 tit40', 24, 20, 130, 'Calls down a pillar of light. It hurts them. It mends you.', { ability: 'judgement' });
-part('shoulder', 3, 'dome', 'Barrier Dome', 'aegis works', 'tit50 lum40 rif10', 25, 19, 150, 'Plants a dome no enemy projectile can cross.', { ability: 'dome', stats: { shield: 50 } });
-part('shoulder', 4, 'meteor', 'Meteor Uplink', 'siege arcane', 'vgl20 emb50 xen40', 32, 28, 150, 'A phone line to something in orbit that throws rocks.', { bp: 'boss', ability: 'meteorstorm' });
-part('shoulder', 4, 'broodcrown', 'Brood Sovereign Sac', 'hive grave', 'apx1 chi200 sin50', 30, 20, 200, 'It still thinks it is a queen. Let it.', { bp: 'boss', ability: 'broodcall', stats: { summon: 0.25, summonCap: 2 } });
+part('shoulder', 1, 'missilepod', 'Missile Pod', 'siege', 10, 'Dumb rockets for the densest crowd in reach.', { icon: 'missile-swarm',
+  weapon: { kind: 'lob', aim: 'pack', dt: 'therm', dmg: 15, rate: 0.34, range: 17, speed: 20, splash: 2.4, count: 4 },
+  milestones: ms('Full Rack|Four more rockets|count+4', 'Heavy Warheads|Bigger blasts, more damage|splash*1.4 dmg*1.4', 'Saturation|Reloads twice as fast and burns the ground|rate*2 pool+0.3') });
+part('shoulder', 1, 'dronebay', 'Drone Bay', 'hive', 11, 'Gun drones that circle you and shoot what they like.', { icon: 'delivery-drone',
+  weapon: { kind: 'drone', aim: 'near', dt: 'kin', dmg: 11, rate: 1.8, range: 12, count: 3, dur: 60 },
+  milestones: ms('Third Wing|Two more drones|count+2', 'Shared Targeting|Drones hit harder and faster|dmg*1.4 rate*1.3', 'Air Force|Three more drones, double damage|count+3 dmg*2') });
+part('shoulder', 1, 'turretkit', 'Turret Kit', 'works hive siege', 12, 'Folds out into a sentry gun wherever you happen to be.', { icon: 'sentry-gun',
+  weapon: { kind: 'turret', aim: 'near', dt: 'kin', dmg: 21, rate: 0.13, range: 14, count: 1, dur: 20 },
+  milestones: ms('Spare Kit|Drops two at a time|count+1', 'Belt-Fed|Turrets last longer and hit harder|dur*1.5 dmg*1.5', 'Gun Line|Twice as often, double damage|rate*2 dmg*2') });
+part('shoulder', 1, 'shieldproj', 'Shield Projector', 'aegis', 9, 'Wraps the mech in a shield every few seconds.', { icon: 'shield',
+  weapon: { kind: 'ward', aim: 'self', dt: 'arc', dmg: 0, rate: 0.12, range: 0, shield: 24 },
+  milestones: ms('Quick Charge|Recharges much faster|rate*1.6', 'Repulse|Each new shield blasts aliens back|boom+40 splash+5 knock+4', 'Bastion|Double shield|shield*2') });
+part('shoulder', 1, 'minelayer', 'Mine Layer', 'works siege', 11, 'Leaves proximity mines wherever you have been.', { icon: 'land-mine',
+  weapon: { kind: 'mines', aim: 'self', dt: 'therm', dmg: 44, rate: 0.65, range: 0, splash: 2.6, count: 1, dur: 20 },
+  milestones: ms('Scatter|Two mines at a time|count+1', 'Shaped Charges|Bigger blasts, more damage|splash*1.35 dmg*1.5', 'Minefield|Three more, double damage|count+3 dmg*2') });
+part('shoulder', 1, 'decoy', 'Decoy Launcher', 'shade', 7, 'Inflatable mech. Surprisingly convincing to a skitterling.', { icon: 'target-dummy',
+  weapon: { kind: 'turret', aim: 'self', dt: 'therm', dmg: 0, rate: 0.09, range: 12, count: 1, dur: 6, boom: 70, splash: 4, pull: 1 },
+  milestones: ms('Party Trick|Two decoys|count+1', 'Overpressure|Much bigger bang|boom*1.8 splash*1.3', 'Crowd Pleaser|Twice as often, double bang|rate*2 boom*2') });
+part('shoulder', 2, 'mortar', 'Siege Mortar', 'siege', 20, 'Slow shell, large hole, long fire.', { icon: 'mortar',
+  weapon: { kind: 'lob', aim: 'pack', dt: 'therm', dmg: 90, rate: 0.36, range: 22, speed: 15, splash: 4, count: 1, pool: 0.15 },
+  milestones: ms('Bracketing|Fires three shells|count+2', 'Bunker Shells|Bigger, harder|splash*1.3 dmg*1.4', 'Rolling Barrage|Twice as often; the ground burns longer|rate*2 pool+0.35') });
+part('shoulder', 2, 'swarmrack', 'Swarm Rack', 'siege hive', 16, 'Micro-missiles that pick their own targets.', { icon: 'rocket',
+  weapon: { kind: 'homing', aim: 'near', dt: 'therm', dmg: 13, rate: 0.5, range: 17, speed: 19, splash: 1.3, count: 6 },
+  milestones: ms('Overfull|Five more missiles|count+5', 'Nose Cones|Bigger blasts, more damage|splash*1.6 dmg*1.3', 'Locust Protocol|Reloads twice as fast, hits harder|rate*2 dmg*1.3') });
+part('shoulder', 2, 'teslacoil', 'Tesla Coil', 'arcane', 14, 'Zaps anything that wanders close.', { icon: 'lightning-dissipation',
+  weapon: { kind: 'chain', aim: 'near', dt: 'arc', dmg: 15, rate: 1.9, range: 7, chain: 1, count: 1 },
+  milestones: ms('Tall Coil|Longer reach, one more jump|range*1.5 chain+1', 'Three Prongs|Two more arcs|count+2', 'Storm Coil|Double damage and jumps|dmg*2 chain+3') });
+part('shoulder', 2, 'menderbay', 'Mender Bay', 'aegis hive', 14, 'A repair drone that welds you back together mid-fight.', { icon: 'health-capsule', stats: { healing: 0.1 },
+  weapon: { kind: 'mender', aim: 'self', dt: 'arc', dmg: 0, rate: 0.5, range: 0, heal: 2.6 },
+  milestones: ms('Second Opinion|Repairs 60% more|heal*1.6', 'Field Dressing|Works faster; also grants shield|rate*1.4 shield+3', 'Full Service|Double repair|heal*2') });
+part('shoulder', 2, 'frostnova', 'Frost Emitter', 'arcane aegis', 13, 'Flash-freezes everything around you.', { icon: 'ice-spell-cast',
+  weapon: { kind: 'nova', aim: 'self', dt: 'cryo', dmg: 34, rate: 0.22, range: 7, status: 'chill', amt: 0.6 },
+  milestones: ms('Cold Front|Much larger|range*1.45', 'Hard Freeze|Freezes everything it touches|amt+0.5 freeze+0.6', 'Ice Age|Twice as often, double damage|rate*2 dmg*2') });
+part('shoulder', 2, 'flakbattery', 'Flak Battery', 'aegis siege', 18, 'Shoots incoming projectiles out of the air. Aliens too.', { icon: 'bombing-run', flags: { flak: 1 },
+  weapon: { kind: 'gun', aim: 'near', dt: 'kin', dmg: 11, rate: 2.2, range: 11, speed: 40, splash: 1.7, spread: 0.1, count: 1 },
+  milestones: ms('Quad Mount|Two more barrels|count+2 spread+0.12', 'Proximity Fuse|Bigger bursts|splash*1.7 dmg*1.2', 'Iron Rain|Double rate of fire, more damage|rate*2 dmg*1.3') });
+part('shoulder', 2, 'warhorn', 'War Horn', 'brawl aegis', 15, 'Loud enough to push.', { icon: 'hunting-horn', stats: { armor: 6 },
+  weapon: { kind: 'nova', aim: 'self', dt: 'kin', dmg: 30, rate: 0.26, range: 7.5, knock: 6 },
+  milestones: ms('Second Note|Sounds much more often|rate*1.7', 'Brown Note|Stuns what it hits|stun+0.9 dmg*1.3', 'Last Trumpet|Double damage, much larger|dmg*2 range*1.35') });
+part('shoulder', 2, 'acidcask', 'Acid Cask', 'grave arcane', 14, 'Throws drums of refined bile.', { icon: 'barrel-leak',
+  weapon: { kind: 'lob', aim: 'pack', dt: 'bio', dmg: 30, rate: 0.36, range: 16, speed: 16, splash: 3.2, status: 'corrode', amt: 1, pool: 0.5, count: 1 },
+  milestones: ms('Two Drums|Throws one more|count+1', 'Concentrate|Pools hurt twice as much|pool*2', 'Chemical Spill|Bigger, stronger, more often|splash*1.4 dmg*1.6 rate*1.4') });
+part('shoulder', 2, 'dockarm', 'Dock Manipulator', 'works', 16, 'A second pair of hands. Picks things up, and throws them.', { icon: 'cargo-crane', stats: { magnet: 0.5 },
+  weapon: { kind: 'lob', aim: 'big', dt: 'kin', dmg: 56, rate: 0.65, range: 14, speed: 22, splash: 1.8, knock: 2, count: 1 },
+  milestones: ms('Both Hands|Throws two at a time|count+1', 'Engine Blocks|Heavier things, bigger splash|dmg*1.6 splash*1.4', 'Moving Day|Twice as often, and it stuns|rate*2 stun+0.8') });
+part('shoulder', 3, 'gravwell', 'Gravity Well', 'arcane grave', 22, 'Folds space into a point. Everything nearby falls in.', { icon: 'black-hole-bolas',
+  weapon: { kind: 'well', aim: 'pack', dt: 'void', dmg: 20, rate: 0.18, range: 16, splash: 6, dur: 3, pull: 8, count: 1 },
+  milestones: ms('Collapse|Ends in a blast|boom+120', 'Heavier|Larger, lasts longer|splash*1.3 dur*1.5', 'Two Body Problem|Opens two wells, double damage|count+1 dmg*2') });
+part('shoulder', 3, 'bladehalo', 'Blade Halo', 'brawl shade', 22, 'Saw blades on a magnetic orbit.', { icon: 'circular-sawblade',
+  weapon: { kind: 'orbit', aim: 'self', dt: 'kin', dmg: 44, rate: 2.8, range: 4.4, count: 3 },
+  milestones: ms('More Blades|Two more blades|count+2', 'Wide Orbit|Larger circle, more damage|range*1.35 dmg*1.3', 'Sawmill|Three more, double damage|count+3 dmg*2') });
+part('shoulder', 3, 'prism', 'Prism Battery', 'arcane siege', 23, 'A cutting laser that goes through the whole queue.', { icon: 'laser-burst',
+  weapon: { kind: 'beam', aim: 'pack', dt: 'therm', dmg: 7.5, rate: 8, range: 18, pierce: 40, count: 1 },
+  milestones: ms('Refraction|A second beam|count+1', 'Focused|+60% damage, longer|dmg*1.6 range*1.2', 'Spectrum|Two more beams|count+2') });
+part('shoulder', 3, 'locusthive', 'Locust Hive', 'hive grave', 21, 'The locusts do not live long, but they live loudly.', { icon: 'bee', stats: { summon: 0.12 },
+  weapon: { kind: 'drone', aim: 'near', dt: 'bio', dmg: 12, rate: 2, range: 14, count: 5, dur: 12 },
+  milestones: ms('Overcrowded|Four more locusts|count+4', 'Venom|Bites corrode, and hurt more|status+4 amt+0.4 dmg*1.4', 'Plague Year|Five more, double damage|count+5 dmg*2') });
+part('shoulder', 3, 'reclaimer', 'Reclaimer Obelisk', 'grave', 22, 'Broadcasts a waking signal to the recently dead.', { icon: 'dread-skull', stats: { summon: 0.1 },
+  weapon: { kind: 'strike', aim: 'weak', dt: 'bio', dmg: 38, rate: 0.8, range: 16, splash: 1.8, raise: 0.3, count: 1 },
+  milestones: ms('Louder|Two signals at once|count+1', 'Roll Call|Larger; raises more|splash*1.4 raise+0.25', 'Everyone Up|Double damage, twice as often|dmg*2 rate*2') });
+part('shoulder', 3, 'judgement', 'Judgement Lance', 'aegis arcane', 24, 'Calls down a pillar of light. It hurts them. It mends you.', { icon: 'pierced-heart',
+  weapon: { kind: 'strike', aim: 'big', dt: 'arc', dmg: 105, rate: 0.45, range: 18, splash: 2.6, heal: 1, count: 1 },
+  milestones: ms('Two Witnesses|A second pillar|count+1', 'Mercy|Heals more, and shields|heal*2 shield+4', 'Verdict|Double damage, much larger|dmg*2 splash*1.4') });
+part('shoulder', 3, 'dome', 'Barrier Dome', 'aegis works', 25, 'A serious shield, on a serious timer.', { icon: 'lightning-dome',
+  weapon: { kind: 'ward', aim: 'self', dt: 'arc', dmg: 0, rate: 0.085, range: 0, shield: 70 },
+  milestones: ms('Fast Coils|Recharges much faster|rate*1.6', 'Backlash|Each new dome blasts aliens away|boom+110 splash+7 knock+5', 'Cathedral|Double shield|shield*2') });
+part('shoulder', 4, 'meteor', 'Meteor Uplink', 'siege arcane', 32, 'A phone line to something in orbit that throws rocks.', { icon: 'meteor-impact',
+  weapon: { kind: 'strike', aim: 'pack', dt: 'therm', dmg: 190, rate: 0.4, range: 22, splash: 4.4, count: 1 },
+  milestones: ms('Party Line|Two more meteors|count+2', 'Bigger Rocks|Larger and harder|splash*1.35 dmg*1.4', 'Extinction|Twice as often; everything burns|rate*2 pool+0.4') });
+part('shoulder', 4, 'broodcrown', 'Brood Sovereign Sac', 'hive grave', 30, 'It still thinks it is a queen. Let it.', { icon: 'spider-alt', stats: { summon: 0.25 },
+  weapon: { kind: 'drone', aim: 'near', dt: 'bio', dmg: 26, rate: 1.2, range: 14, count: 4, dur: 25, size: 2 },
+  milestones: ms('Clutch|Three more thralls|count+3', 'Royal Jelly|Thralls hit harder and faster|dmg*1.5 rate*1.3', 'Long Live|Four more, double damage|count+4 dmg*2') });
 
 /* ───────────── HEADS ───────────── */
-part('head', 1, 'optic', 'Basic Optic', 'works', 'fer16 cop14', 4, 2, 45, 'One lens, mostly clean.', { bp: 'start', stats: { range: 0.05, crit: 0.03 } });
-part('head', 1, 'foreman', 'Foreman Helm', 'works', 'fer24 cop10', 5, 2, 60, 'Hard hat for a six-ton worker. Improves yields and pickup reach.', { bp: 'start', stats: { harvest: 0.2, magnet: 2.5 } });
-part('head', 1, 'visor', 'Targeting Visor', 'shade siege', 'fer14 cop26', 4, 4, 40, 'Marks a priority target to take extra damage.', { ability: 'mark', stats: { crit: 0.06 } });
-part('head', 2, 'crown', 'Command Crown', 'hive', 'cop50 lum16 tit8', 7, 8, 60, 'More antennae, more friends.', { ability: 'rally', stats: { summonCap: 1, summon: 0.12 } });
-part('head', 2, 'berserker', 'Berserker Grille', 'brawl', 'fer50 chi40 sin10', 9, 6, 95, 'Bypasses every limiter in the chassis for a few loud seconds.', { ability: 'rampage', stats: { melee: 0.1 } });
-part('head', 2, 'ramskull', 'Ram Skull', 'brawl aegis', 'chi60 fer50 tit10', 13, 5, 140, 'Carapace horn bolted to a reinforced neck.', { ability: 'ramcharge', stats: { armor: 5 } });
-part('head', 2, 'siegescope', 'Siege Scope', 'siege', 'tit18 lum16 cop20', 7, 7, 55, 'Hold still and it doubles your confidence.', { flags: { stationary: 1 }, stats: { range: 0.1 } });
-part('head', 2, 'deathmask', 'Death Mask', 'grave shade', 'chi50 ich50 sin12', 8, 7, 80, 'Half a skull, half a radio. The dead hear it.', { flags: { raise: 0.06 }, stats: { leech: 0.015, summon: 0.08 }, ability: 'fear' });
-part('head', 3, 'oracle', 'Oracle Array', 'arcane', 'lum50 psi12 cry12', 10, 15, 75, 'Predicts the next four seconds. Resets your cooldowns when it is wrong.', { ability: 'overclock', stats: { haste: 0.12, energy: 30 } });
-part('head', 3, 'psimask', 'Psi Mask', 'grave arcane', 'psi24 ich70 rif8', 10, 16, 80, 'A Choir face on a machine. Talks aliens into switching sides.', { ability: 'dominate', stats: { void: 0.12 } });
-part('head', 3, 'halo', 'Halo Beacon', 'aegis', 'lum60 tit30 psi8', 11, 15, 110, 'Seals the mech in light. Nothing gets in.', { ability: 'divineseal', stats: { healing: 0.2, shield: 40 } });
-part('head', 3, 'chimera', 'Chimera Core Mask', 'shift', 'sin24 xen16 tit30', 11, 13, 100, 'Rewrites itself each time you change shape.', { flags: { formSurge: 1 }, stats: { hullPct: 0.05, speedPct: 0.04 }, ability: 'morphBeast' });
-part('head', 4, 'sovereign', 'Sovereign Visage', 'arcane shade', 'apx1 vgl20 psi40', 14, 24, 160, 'It was looking at the planet. Now it looks where you tell it.', { bp: 'boss', ability: 'timestop', stats: { haste: 0.15, crit: 0.1, abil: 0.15 } });
+part('head', 1, 'optic', 'Basic Optic', 'works', 4, 'One lens, mostly clean.', { stats: { radar: 22, crit: 0.04 }, icon: 'cyber-eye' });
+part('head', 1, 'foreman', 'Foreman Helm', 'works', 5, 'Hard hat for a six-ton worker.', { stats: { radar: 16, magnet: 0.4, armor: 3 }, icon: 'mining-helmet' });
+part('head', 1, 'visor', 'Targeting Visor', 'shade siege', 4, 'Picks the ugliest one in the room.', { ability: 'mark', stats: { radar: 28, crit: 0.05 }, icon: 'targeting' });
+part('head', 2, 'crown', 'Command Crown', 'hive', 7, 'More antennae, more friends.', { ability: 'rally', stats: { radar: 24, summon: 0.15 }, icon: 'radar-dish' });
+part('head', 2, 'berserker', 'Berserker Grille', 'brawl', 9, 'Bypasses every limiter in the chassis for a few loud seconds.', { ability: 'rampage', stats: { radar: 12, melee: 0.12 }, icon: 'enrage' });
+part('head', 2, 'ramskull', 'Ram Skull', 'brawl aegis', 13, 'Carapace horn bolted to a reinforced neck.', { ability: 'ramcharge', stats: { radar: 12, armor: 6 }, icon: 'bull-horns' });
+part('head', 2, 'siegescope', 'Siege Scope', 'siege', 7, 'Sees the whole field, and has opinions about it.', { flags: { stationary: 1 }, stats: { radar: 46, range: 0.12 }, icon: 'spyglass' });
+part('head', 2, 'deathmask', 'Death Mask', 'grave shade', 8, 'Half a skull, half a radio. The dead hear it.', { flags: { raise: 0.05 }, stats: { radar: 20, leech: 0.005 }, ability: 'fear', icon: 'skull-signet' });
+part('head', 3, 'oracle', 'Oracle Array', 'arcane', 10, 'Predicts the next four seconds.', { ability: 'overclock', stats: { radar: 38, haste: 0.15 }, icon: 'all-seeing-eye' });
+part('head', 3, 'psimask', 'Psi Mask', 'grave arcane', 10, 'A Choir face on a machine. Talks aliens into switching sides.', { ability: 'dominate', stats: { radar: 28, void: 0.15 }, icon: 'puppet' });
+part('head', 3, 'halo', 'Halo Beacon', 'aegis', 11, 'Seals the mech in light. Nothing gets in.', { ability: 'divineseal', stats: { radar: 24, healing: 0.2, shield: 25 }, icon: 'winged-shield' });
+part('head', 3, 'chimera', 'Chimera Core Mask', 'shift', 11, 'Rewrites itself each time you change shape.', { flags: { formSurge: 1 }, stats: { radar: 22, hullPct: 0.06, speedPct: 0.04 }, ability: 'morphBeast', icon: 'mecha-mask' });
+part('head', 4, 'sovereign', 'Sovereign Visage', 'arcane shade', 14, 'It was looking at the planet. Now it looks where you tell it.', { ability: 'timestop', stats: { radar: 60, haste: 0.15, crit: 0.12 }, icon: 'stopwatch' });
 
 /* ───────────── BACKS ───────────── */
-part('back', 1, 'auxreactor', 'Auxiliary Reactor', 'arcane works', 'fer30 cop26', 14, 0, 70, 'More power for more parts.', { bp: 'start', stats: { powerCap: 22, energyRegen: 1.2, energy: 20 } });
-part('back', 1, 'jumpjets', 'Jump Jets', 'shade brawl', 'fer28 cop28', 11, 6, 60, 'Leap over the problem and land on a different one.', { bp: 'start', ability: 'leap' });
-part('back', 1, 'fixer', 'Repair Rig', 'aegis works', 'fer34 cop20', 12, 6, 80, 'Articulated welding arms that patch hull and parts mid-battle.', { bp: 'start', ability: 'selfrepair', stats: { repair: 0.6 } });
-part('back', 1, 'ammorack', 'Ammo Rack', 'siege', 'fer36 cop16', 13, 3, 60, 'Fire faster. Try not to get hit in it.', { bp: 'shop', stats: { atkSpd: 0.14 } });
-part('back', 2, 'nanitehive', 'Nanite Hive', 'grave hive', 'cop40 ich50 lum14', 15, 12, 85, 'A cloud that eats aliens and spits out repairs.', { ability: 'nanitecloud', stats: { repair: 0.5 } });
-part('back', 2, 'cloak', 'Cloak Generator', 'shade', 'lum30 cop40 res16', 11, 13, 65, 'Bends light. Your first strike from stealth hits very hard.', { ability: 'cloak', stats: { speedPct: 0.04 } });
-part('back', 2, 'capacitor', 'Capacitor Bank', 'arcane', 'cop60 lum24', 15, 4, 70, 'Dump everything into the next ability.', { ability: 'surge', stats: { energy: 60, energyRegen: 1.5 } });
-part('back', 2, 'overdrive', 'Overdrive Turbine', 'shade shift', 'fer50 tit20 cop30', 15, 9, 80, 'Runs hot and very, very quickly.', { ability: 'overdrive', stats: { speedPct: 0.06 } });
-part('back', 2, 'siegeframe', 'Siege Frame', 'shift siege', 'fer100 tit26 cop24', 23, 10, 140, 'Transforms the mech into an anchored artillery platform.', { ability: 'morphSiege' });
-part('back', 2, 'cargo', 'Cargo Sled', 'works', 'fer80 cop20 res14', 14, 2, 120, 'If it is not bolted down, it is yours.', { stats: { harvest: 0.35, magnet: 3, loadCap: 12 } });
-part('back', 3, 'blinkdrive', 'Blink Drive', 'shade arcane', 'rif18 lum40 xen10', 15, 18, 75, 'Steps through a rift of your own.', { ability: 'blink' });
-part('back', 3, 'silo', 'Missile Silo', 'siege', 'tit60 fer130 emb14', 34, 18, 150, 'The neighborhood will be notified by the explosions.', { ability: 'barrage' });
-part('back', 3, 'forge', 'Assembly Forge', 'hive works', 'tit50 xen20 cop80', 32, 20, 150, 'Builds a full-size golem in the middle of a battle.', { ability: 'golem', stats: { summonCap: 1, summon: 0.1 } });
-part('back', 3, 'beastframe', 'Beast Frame', 'shift brawl', 'sin30 tit50 chi90', 24, 14, 170, 'Drops to all fours. Faster, meaner, closer.', { ability: 'morphBeast' });
-part('back', 3, 'skyframe', 'Skimmer Frame', 'shift shade', 'lum50 xen18 tit30', 18, 17, 110, 'Folds into a strike craft that ignores terrain.', { ability: 'morphSky' });
-part('back', 3, 'leechtank', 'Soul Still', 'grave aegis', 'ich120 psi12 sin20', 22, 14, 140, 'Distills kills into hull plating.', { ability: 'siphon', flags: { regenHull: 0.004 }, stats: { leech: 0.02 } });
-part('back', 4, 'phoenix', 'Phoenix Core', 'aegis shift', 'apx1 emb60 lum60', 26, 20, 200, 'The first death does not count.', { bp: 'boss', flags: { phoenix: 1 }, stats: { hullPct: 0.1 }, ability: 'novaburst' });
-part('back', 4, 'stormengine', 'Storm Engine', 'arcane shade', 'apx1 cry50 cop150', 28, 24, 170, 'Keeps a thunderstorm on a leash.', { bp: 'boss', ability: 'storm', stats: { arc: 0.15, haste: 0.08 } });
-part('back', 4, 'necropolis', 'Necropolis Drive', 'grave', 'vgl30 psi40 ich200', 34, 24, 220, 'There is an army inside. There is always an army inside.', { bp: 'mastery', ability: 'armydead', stats: { summonCap: 2, summon: 0.2 } });
+part('back', 1, 'auxreactor', 'Auxiliary Reactor', 'arcane works', 14, 'More power for everything.', { stats: { haste: 0.15, dmg: 0.06 }, icon: 'battery-pack' });
+part('back', 1, 'jumpjets', 'Jump Jets', 'shade brawl', 11, 'Leap over the problem and land on a different one.', { ability: 'leap', icon: 'jump-across' });
+part('back', 1, 'fixer', 'Repair Rig', 'aegis works', 12, 'Articulated welding arms that patch the hull mid-battle.', { ability: 'selfrepair', stats: { repair: 0.6 }, icon: 'auto-repair' });
+part('back', 1, 'ammorack', 'Ammo Rack', 'siege', 13, 'Fire faster. Try not to get hit in it.', { stats: { rate: 0.15 }, icon: 'machine-gun-magazine' });
+part('back', 2, 'nanitehive', 'Nanite Hive', 'grave hive', 15, 'A cloud that eats aliens and spits out repairs.', { ability: 'nanitecloud', stats: { repair: 0.5 }, icon: 'dust-cloud' });
+part('back', 2, 'cloak', 'Cloak Generator', 'shade', 11, 'Bends light. Your first strike from stealth hits very hard.', { ability: 'cloak', stats: { speedPct: 0.05 }, icon: 'invisible' });
+part('back', 2, 'capacitor', 'Capacitor Bank', 'arcane', 15, 'Dump everything into the next few seconds.', { ability: 'surge', stats: { haste: 0.1 }, icon: 'electric' });
+part('back', 2, 'overdrive', 'Overdrive Turbine', 'shade shift', 15, 'Runs hot and very, very quickly.', { ability: 'overdrive', stats: { speedPct: 0.06 }, icon: 'sprint' });
+part('back', 2, 'siegeframe', 'Siege Frame', 'shift siege', 23, 'Transforms the mech into an artillery platform.', { ability: 'morphSiege', stats: { hullPct: 0.05 }, icon: 'siege-tower' });
+part('back', 2, 'cargo', 'Cargo Sled', 'works', 6, 'If it is not bolted down, it is yours.', { stats: { carry: 40, magnet: 0.6, hullPct: 0.06 }, icon: 'cardboard-box' });
+part('back', 3, 'blinkdrive', 'Blink Drive', 'shade arcane', 15, 'Steps through a rift of your own.', { ability: 'blink', stats: { dodge: 0.04 }, icon: 'teleport' });
+part('back', 3, 'silo', 'Missile Silo', 'siege', 34, 'The neighborhood will be notified by the explosions.', { ability: 'barrage', stats: { area: 0.1 }, icon: 'missile-launcher' });
+part('back', 3, 'forge', 'Assembly Forge', 'hive works', 32, 'Builds a full-size golem in the middle of a battle.', { ability: 'golem', stats: { summon: 0.15 }, icon: 'robot-golem' });
+part('back', 3, 'beastframe', 'Beast Frame', 'shift brawl', 24, 'Drops to all fours. Faster, meaner, closer.', { ability: 'morphBeast', stats: { melee: 0.1 }, icon: 'wolverine-claws' });
+part('back', 3, 'skyframe', 'Skimmer Frame', 'shift shade', 18, 'Folds into a strike craft that ignores the ground.', { ability: 'morphSky', stats: { speedPct: 0.05 }, icon: 'jet-fighter' });
+part('back', 3, 'leechtank', 'Soul Still', 'grave aegis', 22, 'Distills kills into hull plating.', { ability: 'siphon', stats: { repair: 1, leech: 0.008 }, icon: 'soul-vessel' });
+part('back', 4, 'phoenix', 'Phoenix Core', 'aegis shift', 26, 'The first death does not count.', { flags: { phoenix: 1 }, stats: { hullPct: 0.1 }, ability: 'novaburst', icon: 'fire-ring' });
+part('back', 4, 'stormengine', 'Storm Engine', 'arcane shade', 28, 'Keeps a thunderstorm on a leash.', { ability: 'storm', stats: { arc: 0.2, haste: 0.1 }, icon: 'lightning-storm' });
+part('back', 4, 'necropolis', 'Necropolis Drive', 'grave', 34, 'There is an army inside. There is always an army inside.', { ability: 'armydead', flags: { extraSummon: 1 }, stats: { summon: 0.25 }, icon: 'tombstone' });
 
 /* ───────────── LEGS ───────────── */
-part('legs', 1, 'strider', 'Strider Legs', 'shade shift', 'fer36 cop14', 10, 3, 120, 'Two legs, good balance, a quick sidestep.', { bp: 'start', ability: 'sidestep', stats: { loadCap: 60, speed: 6.8, mobile: 0.5 } });
-part('legs', 1, 'treads', 'Tread Base', 'siege aegis', 'fer60 cop12', 16, 3, 180, 'Slow, stable and strong. Full accuracy on the move.', { bp: 'start', ability: 'bulldoze', stats: { loadCap: 95, speed: 5.4, mobile: 1, armor: 4 } });
-part('legs', 1, 'spiderkit', 'Tripod Kit', 'hive works', 'fer44 cop20', 12, 4, 140, 'Three legs from three different cranes.', { bp: 'start', ability: 'brace', stats: { loadCap: 75, speed: 6, mobile: 0.7 } });
-part('legs', 2, 'raptor', 'Raptor Legs', 'shade brawl', 'fer60 tit20 sin8', 14, 7, 140, 'Reverse-jointed sprinters with a mean pounce.', { ability: 'pounce', stats: { loadCap: 75, speed: 8.2, mobile: 0.6, dodge: 0.05 } });
-part('legs', 2, 'quad', 'Quad Walker', 'siege works', 'fer100 tit24 cop20', 22, 6, 240, 'Four pillars. Bracing turns recoil into range.', { bp: 'shop', ability: 'brace', stats: { loadCap: 135, speed: 5.6, mobile: 0.85, armor: 5 } });
-part('legs', 2, 'hoverskirt', 'Hover Skirt', 'arcane shift', 'cop50 lum24 res20', 12, 11, 120, 'Drifts over hazards and laughs at mud.', { ability: 'boost', flags: { hover: 1 }, stats: { loadCap: 80, speed: 7.4, mobile: 0.9 } });
-part('legs', 3, 'crawler', 'Hex Crawler', 'hive grave', 'tit50 chi80 xen12', 24, 12, 280, 'Six legs, zero hesitation. Immune to slows.', { ability: 'skitter', flags: { slowImmune: 1 }, stats: { loadCap: 160, speed: 6.8, mobile: 0.9, armor: 4 } });
-part('legs', 3, 'gyrowheel', 'Gyrowheel', 'shade works', 'tit46 xen16 emb14', 20, 13, 190, 'One wheel. No brakes. The floor is briefly on fire.', { ability: 'drift', stats: { loadCap: 115, speed: 9.6, mobile: 0.75 } });
-part('legs', 3, 'stompers', 'Titan Stompers', 'brawl aegis', 'tit90 fer180 sin20', 36, 12, 420, 'The ground files a complaint with every step.', { ability: 'quake', stats: { loadCap: 210, speed: 5.4, mobile: 0.6, armor: 12, hullPct: 0.06 } });
-part('legs', 3, 'mutalegs', 'Mutable Limbs', 'shift', 'sin40 xen20 tit40', 22, 13, 230, 'Never quite the same number of joints twice.', { ability: 'boost', flags: { formShield: 0.12 }, stats: { loadCap: 135, speed: 7.2, mobile: 0.8 } });
-part('legs', 4, 'phasestriders', 'Phase Striders', 'shade arcane', 'vgl22 rif40 lum60', 20, 22, 240, 'Half of each step happens somewhere else.', { bp: 'boss', ability: 'phasewalk', flags: { hover: 1 }, stats: { loadCap: 160, speed: 8.6, mobile: 0.9, dodge: 0.08 } });
-part('legs', 4, 'colossuslegs', 'Walking Foundry', 'works aegis', 'apx1 tit160 emb40', 46, 16, 600, 'A factory floor that happens to walk.', { bp: 'boss', ability: 'quake', stats: { loadCap: 300, speed: 5.6, mobile: 1, armor: 16, repair: 0.8 } });
+part('legs', 1, 'strider', 'Strider Legs', 'shade shift', 10, 'Two legs, good balance, a quick sidestep.', { ability: 'sidestep', stats: { carry: 60, speed: 7.2 }, grip: ['mud'], icon: 'robot-leg' });
+part('legs', 1, 'treads', 'Tread Base', 'siege aegis', 16, 'Slow, stable and strong. Loves bad roads.', { ability: 'bulldoze', stats: { carry: 95, speed: 6.2, armor: 5 }, grip: ['sand', 'mud'], icon: 'tank-tread' });
+part('legs', 1, 'spiderkit', 'Tripod Kit', 'hive works', 12, 'Three legs from three different cranes. One of them always finds a grip.', { ability: 'brace', stats: { carry: 75, speed: 6.6 }, grip: ['ice', 'sand'], icon: 'spider-bot' });
+part('legs', 2, 'raptor', 'Raptor Legs', 'shade brawl', 14, 'Reverse-jointed sprinters with a mean pounce.', { ability: 'pounce', stats: { carry: 75, speed: 8, dodge: 0.05 }, grip: ['sand'], icon: 'boot-stomp' });
+part('legs', 2, 'quad', 'Quad Walker', 'siege works', 22, 'Four spiked pillars. Nothing tips it over, least of all ice.', { ability: 'brace', stats: { carry: 140, speed: 6.3, armor: 6, hullPct: 0.05 }, grip: ['ice', 'mud'], icon: 'anchor' });
+part('legs', 2, 'hoverskirt', 'Hover Skirt', 'arcane shift', 12, 'Drifts over hazards and laughs at mud. Do not ask it to stop on ice.', { ability: 'boost', stats: { carry: 80, speed: 7.7 }, grip: ['sand', 'mud', 'lava'], icon: 'tornado-discs' });
+part('legs', 3, 'crawler', 'Hex Crawler', 'hive grave', 24, 'Six legs, zero hesitation.', { ability: 'skitter', stats: { carry: 160, speed: 7.2, armor: 5 }, grip: ['sand', 'mud', 'ice'], icon: 'maggot' });
+part('legs', 3, 'gyrowheel', 'Gyrowheel', 'shade works', 20, 'One wheel. No brakes. The floor is briefly on fire.', { ability: 'drift', stats: { carry: 115, speed: 9.2 }, grip: ['sand', 'lava'], icon: 'tire-tracks' });
+part('legs', 3, 'stompers', 'Titan Stompers', 'brawl aegis', 36, 'The ground files a complaint with every step.', { ability: 'quake', stats: { carry: 220, speed: 6.2, armor: 12, hullPct: 0.1 }, grip: ['mud', 'lava'], icon: 'earth-crack' });
+part('legs', 3, 'mutalegs', 'Mutable Limbs', 'shift', 22, 'Never quite the same number of joints twice.', { ability: 'boost', stats: { carry: 135, speed: 7.6, hullPct: 0.05 }, grip: ['mud', 'ice', 'lava'], icon: 'dna2' });
+part('legs', 4, 'phasestriders', 'Phase Striders', 'shade arcane', 20, 'Half of each step happens somewhere else.', { ability: 'phasewalk', stats: { carry: 165, speed: 8.8, dodge: 0.08 }, grip: ['sand', 'mud', 'ice', 'lava'], icon: 'ghost' });
+part('legs', 4, 'colossuslegs', 'Walking Foundry', 'works aegis', 46, 'A factory floor that happens to walk.', { ability: 'quake', stats: { carry: 320, speed: 6.4, armor: 18, repair: 1.2, hullPct: 0.12 }, grip: ['sand', 'mud', 'ice', 'lava'], icon: 'factory' });
 
 /* ───────────── MODULES ───────────── */
-const mod = (tier: 1 | 2 | 3 | 4, id: string, name: string, tags: string, c: string, draw: number, desc: string, x: Extra) =>
-  part('mod', tier, id, name, tags, c, 2 + tier, draw, 0, desc, x);
-mod(1, 'm_plating', 'Weld-On Plating', 'aegis', 'fer40', 0, '+12% hull and +5 armor.', { bp: 'start', stats: { hullPct: 0.12, armor: 5 }, icon: 'armor-upgrade' });
-mod(1, 'm_loader', 'Autoloader', 'siege', 'fer20 cop20', 3, '+12% attack speed.', { bp: 'start', stats: { atkSpd: 0.12 }, icon: 'machine-gun-magazine' });
-mod(1, 'm_dynamo', 'Dynamo', 'arcane', 'cop32', 0, '+1.5 energy per second and +25 energy.', { bp: 'start', stats: { energyRegen: 1.5, energy: 25 }, icon: 'battery-pack' });
-mod(1, 'm_sieve', 'Ore Sieve', 'works', 'fer20 cop14', 1, '+25% harvest yield, +1.5 pickup reach.', { bp: 'start', stats: { harvest: 0.25, magnet: 1.5 }, icon: 'gold-mine' });
-mod(1, 'm_relay', 'Drone Relay', 'hive', 'cop30 ich10', 3, '+1 summon cap.', { bp: 'shop', stats: { summonCap: 1 }, icon: 'radar-dish' });
-mod(1, 'm_servo', 'Servo Tuning', 'shade', 'fer18 cop20', 2, '+7% speed, +4% dodge.', { bp: 'shop', stats: { speedPct: 0.07, dodge: 0.04 }, icon: 'gears' });
-mod(1, 'm_spikes', 'Contact Spikes', 'brawl', 'fer30 chi16', 1, 'Return 25% of melee damage taken and gain +8% melee damage.', { stats: { thorns: 0.25, melee: 0.08 }, icon: 'spiked-armor' });
-mod(1, 'm_hotshot', 'Hot Loads', 'arcane siege', 'cop24 res10', 3, 'Attacks have a 20% chance to ignite.', { flags: { burnHit: 0.2 }, icon: 'flaming-arrow' });
-mod(1, 'm_spare', 'Spare Parts Bin', 'works aegis', 'fer40 cop10', 0, 'The first part destroyed each battle is re-mounted at 40% after 8 seconds.', { flags: { spareParts: 1 }, stats: { integ: 0.1 }, icon: 'toolbox' });
-mod(2, 'm_split', 'Split Chamber', 'siege', 'tit16 lum14', 7, 'Guns fire 1 extra projectile at 55% damage.', { flags: { multishot: 1 }, icon: 'triple-scratches' });
-mod(2, 'm_ricochet', 'Ricochet Tips', 'siege shade', 'tit20 cop20', 5, 'Projectiles bounce to 1 more target.', { flags: { ricochet: 1 }, icon: 'arrow-wings' });
-mod(2, 'm_shock', 'Shock Primer', 'arcane', 'cop40 lum16', 6, '18% chance on hit to arc lightning to 3 targets.', { flags: { shockHit: 0.18 }, icon: 'lightning-arc' });
-mod(2, 'm_frost', 'Coolant Rounds', 'arcane', 'lum16 res16', 5, 'Attacks chill targets.', { flags: { chillHit: 0.08 }, icon: 'frozen-arrow' });
-mod(2, 'm_bile', 'Bile Coating', 'grave', 'ich40 chi20', 4, '25% chance on hit to corrode armor.', { flags: { corrodeHit: 0.25 }, icon: 'acid' });
-mod(2, 'm_boom', 'Corpse Detonator', 'grave', 'ich36 sin8', 5, 'Slain enemies explode for 12% of their hull.', { flags: { corpseBoom: 0.12 }, icon: 'skull-crack' });
-mod(2, 'm_raise', 'Waking Signal', 'grave hive', 'ich30 lum12 sin8', 6, '10% chance to raise a slain enemy as a thrall.', { flags: { raise: 0.1 }, icon: 'raise-zombie' });
-mod(2, 'm_vamp', 'Vampiric Coils', 'grave brawl', 'sin14 ich30', 6, '+3% of damage dealt repairs hull.', { stats: { leech: 0.03 }, icon: 'vampire-dracula' });
-mod(2, 'm_moment', 'Flywheel', 'brawl shade', 'tit20 fer40', 3, 'Moving charges your next hit for up to +120% damage.', { flags: { momentum: 1 }, icon: 'big-gear' });
-mod(2, 'm_retal', 'Static Hull', 'aegis arcane', 'cop40 tit10', 4, 'Being hit discharges lightning at nearby enemies.', { flags: { retaliate: 1 }, icon: 'lightning-dissipation' });
-mod(2, 'm_castshield', 'Flux Buffer', 'aegis arcane', 'lum20 cop30', 5, 'Spending energy grants 60% of it as shield.', { flags: { castShield: 0.6 }, icon: 'shield-reflect' });
-mod(2, 'm_pack', 'Pack Protocol', 'hive', 'cop40 lum16', 5, 'Summons attack 25% faster and hit 10% harder.', { flags: { dronePack: 0.25 }, stats: { summon: 0.1 }, icon: 'wolf-howl' });
-mod(2, 'm_kamikaze', 'Volatile Shells', 'hive siege', 'fer40 cop20 ich20', 3, 'Summons explode when destroyed.', { flags: { droneExplode: 1 }, icon: 'mine-explosion' });
-mod(2, 'm_ambush', 'Ambush Logic', 'shade', 'lum14 sin10', 4, '+45% damage to enemies above 85% hull.', { flags: { ambush: 0.45 }, icon: 'backstab' });
-mod(2, 'm_dashdmg', 'Afterburn', 'shade shift', 'cop30 res20 tit10', 4, 'Mobility abilities blast enemies along the way.', { flags: { dashDamage: 1 }, icon: 'sprint' });
-mod(2, 'm_shift', 'Fluid Couplings', 'shift', 'sin12 tit16', 4, 'Changing form releases a shockwave and grants +20% damage for 5 s.', { flags: { formSurge: 1 }, stats: { haste: 0.05 }, icon: 'mecha-mask' });
-mod(2, 'm_minerage', 'Dig Fever', 'works brawl', 'fer50 cop20', 2, 'Mining grants a stacking damage buff.', { flags: { mineRage: 1 }, stats: { harvest: 0.15 }, icon: 'war-pick' });
-mod(3, 'm_exec', 'Mercy Protocol', 'shade grave', 'xen10 sin16', 6, 'Hits instantly finish non-boss enemies below 12% hull.', { flags: { execute: 0.12 }, icon: 'guillotine' });
-mod(3, 'm_giant', 'Giantslayer Core', 'siege brawl', 'xen12 tit40', 6, '+30% damage to elites and bosses.', { flags: { giantSlayer: 0.3 }, icon: 'giant' });
-mod(3, 'm_echo', 'Echo Lattice', 'arcane', 'lum40 rif8 psi6', 11, 'Abilities have a 22% chance to cast again for free.', { flags: { echo: 0.22 }, icon: 'echo-ripples' });
-mod(3, 'm_refund', 'Kill Clock', 'shade arcane', 'xen10 lum30', 8, 'Kills shave 0.35 s off every cooldown.', { flags: { killRefund: 0.35 }, icon: 'sands-of-time' });
-mod(3, 'm_nova', 'Cold Heart', 'arcane aegis', 'cry20 lum20', 9, 'Releases a frost nova every 8 seconds.', { flags: { autoNova: 1 }, icon: 'ice-spell-cast' });
-mod(3, 'm_laststand', 'Last Stand Circuit', 'brawl aegis', 'emb12 tit40', 4, 'Below 35% hull: +40% damage and 30% less damage taken.', { flags: { lastStand: 1 }, icon: 'mineral-heart' });
-mod(3, 'm_droneleech', 'Symbiote Link', 'hive grave', 'sin24 xen10', 8, 'Summons repair you for 6% of the damage they deal.', { flags: { droneLeech: 0.06 }, icon: 'linked-rings' });
-mod(3, 'm_shatter', 'Shatterpoint', 'arcane brawl', 'cry24 xen8', 7, 'Killing a chilled enemy shatters it into shards.', { flags: { shatter: 1 }, stats: { cryo: 0.1 }, icon: 'shattered-heart' });
-mod(3, 'm_glass', 'Glass Reactor', 'arcane siege', 'emb16 lum40', -12, '+28% damage, +12 power, -25% hull.', { stats: { dmg: 0.28, hullPct: -0.25 }, icon: 'glass-heart' });
-mod(3, 'm_wildfire', 'Wildfire', 'arcane', 'emb20 res40', 7, 'Burning enemies spread fire when they die.', { flags: { wildfire: 1, burnHit: 0.12 }, icon: 'burning-forest' });
-mod(3, 'm_shieldburst', 'Nova Capacitor', 'aegis', 'lum40 tit30', 7, 'When your shield breaks it explodes. +60 shield.', { flags: { shieldBurst: 1 }, stats: { shield: 60 }, icon: 'shield-bash' });
-mod(3, 'm_plague', 'Plague Engine', 'grave', 'ich90 psi8', 8, 'Corroded enemies take damage over time and spread it.', { flags: { plague: 1, corrodeHit: 0.1 }, icon: 'plague-doctor-profile' });
-mod(4, 'm_meteor', 'Debris Magnet', 'siege arcane', 'vgl10 emb30', 12, 'A meteor hits a random enemy every 9 seconds.', { bp: 'mastery', flags: { meteor: 1 }, icon: 'meteor-impact' });
-mod(4, 'm_critchain', 'Resonant Edge', 'shade', 'vgl12 lum60', 11, 'Critical hits arc to 2 more targets for half damage.', { bp: 'mastery', flags: { critChain: 2 }, stats: { crit: 0.08 }, icon: 'crossed-slashes' });
-mod(4, 'm_legion', 'Legion Kernel', 'hive', 'vgl12 xen40', 14, '+3 summon cap, +20% summon strength.', { bp: 'mastery', stats: { summonCap: 3, summon: 0.2 }, icon: 'spectre-m4' });
-mod(4, 'm_titan', 'Titan Heart', 'brawl aegis', 'apx1 tit80', 8, '+30% hull, +15 armor, regenerate 0.5% hull per second.', { bp: 'mastery', stats: { hullPct: 0.3, armor: 15 }, flags: { regenHull: 0.005 }, icon: 'heart-organ' });
-mod(4, 'm_protean', 'Protean Lattice', 'shift', 'vgl10 sin50', 10, 'Forms grant a 15% hull shield. +25% ability haste.', { bp: 'mastery', flags: { formShield: 0.15 }, stats: { haste: 0.25 }, icon: 'dna2' });
-mod(4, 'm_midas', 'Midas Governor', 'works', 'apx1 cop200', 4, '+60% harvest, +20% luck. Every 60 materials picked up grants +1% damage this battle.', { bp: 'mastery', stats: { harvest: 0.6, luck: 0.2 }, flags: { hoard: 1 }, icon: 'gold-bar' });
+const mod = (tier: 1 | 2 | 3 | 4, id: string, name: string, tags: string, icon: string, desc: string, x: Extra) => part('mod', tier, id, name, tags, 2 + tier, desc, { ...x, icon });
+mod(1, 'm_plating', 'Weld-On Plating', 'aegis', 'armor-upgrade', 'More metal between you and them.', { stats: { hullPct: 0.12, armor: 5 } });
+mod(1, 'm_loader', 'Autoloader', 'siege', 'gears', 'Feeds itself. You just walk.', { stats: { rate: 0.12 } });
+mod(1, 'm_dynamo', 'Dynamo', 'arcane', 'battery-pack', 'Spins while you move, and you never stop moving.', { stats: { haste: 0.12, power: 0.1 } });
+mod(1, 'm_sieve', 'Scrap Magnet', 'works', 'magnet', 'Everything comes to you. Everything.', { stats: { magnet: 0.6 } });
+mod(1, 'm_relay', 'Drone Relay', 'hive', 'radio-tower', 'One more pair of propellers.', { flags: { extraSummon: 1 } });
+mod(1, 'm_servo', 'Servo Tuning', 'shade', 'big-gear', 'Oil, patience and a smaller hammer.', { stats: { speedPct: 0.07, dodge: 0.04 } });
+mod(1, 'm_spikes', 'Contact Spikes', 'brawl', 'spiked-armor', 'For anyone who insists on hugging.', { stats: { thorns: 0.3, melee: 0.08 } });
+mod(1, 'm_hotshot', 'Hot Loads', 'arcane siege', 'flaming-arrow', 'A little something extra in every shell.', { flags: { burnHit: 0.18 } });
+mod(1, 'm_spare', 'Tire Chains', 'works aegis', 'crossed-chains', 'Not elegant. Neither is a ditch.', { flags: { sureFooted: 1 }, stats: { armor: 3 } });
+mod(2, 'm_split', 'Split Chamber', 'siege', 'triple-scratches', 'Two for the price of one and a bit.', { flags: { splitShot: 1 } });
+mod(2, 'm_ricochet', 'Long Barrel', 'siege shade', 'arrow-wings', 'If they cannot reach you, that is a you-win.', { stats: { range: 0.18, crit: 0.05 } });
+mod(2, 'm_shock', 'Shock Primer', 'arcane', 'lightning-arc', 'Loose wiring, on purpose.', { flags: { shockHit: 0.14 } });
+mod(2, 'm_frost', 'Coolant Rounds', 'arcane', 'frozen-arrow', 'Slows them down enough to think about it.', { flags: { chillHit: 0.08 } });
+mod(2, 'm_bile', 'Bile Coating', 'grave', 'acid', 'Smells exactly how you would expect.', { flags: { corrodeHit: 0.25 } });
+mod(2, 'm_boom', 'Corpse Detonator', 'grave', 'skull-crack', 'Waste not.', { flags: { corpseBoom: 0.14 } });
+mod(2, 'm_raise', 'Waking Signal', 'grave hive', 'raise-zombie', 'Somebody has to get up and help.', { flags: { raise: 0.08 } });
+mod(2, 'm_vamp', 'Vampiric Coils', 'grave brawl', 'vampire-dracula', 'It goes in, and it stays in.', { stats: { leech: 0.012 } });
+mod(2, 'm_moment', 'Flywheel', 'brawl shade', 'gyroscope', 'Keep moving. Then hit something.', { flags: { momentum: 1 } });
+mod(2, 'm_retal', 'Static Hull', 'aegis arcane', 'lightning-dissipation', 'Do not touch the paint.', { flags: { retaliate: 1 } });
+mod(2, 'm_castshield', 'Flux Buffer', 'aegis arcane', 'shield-reflect', 'Catches what the reactor spills.', { stats: { shield: 30, shieldPct: 0.15 } });
+mod(2, 'm_pack', 'Pack Protocol', 'hive', 'wolf-howl', 'They hunt better together.', { stats: { summon: 0.25 } });
+mod(2, 'm_kamikaze', 'Volatile Shells', 'hive siege', 'mine-explosion', 'Retirement plan for drones.', { flags: { droneExplode: 1 } });
+mod(2, 'm_ambush', 'Ambush Logic', 'shade', 'backstab', 'The first hit is the one they remember.', { flags: { ambush: 0.4 } });
+mod(2, 'm_dashdmg', 'Afterburn', 'shade shift', 'rocket-thruster', 'Leaving is also an attack.', { flags: { dashBlast: 1 } });
+mod(2, 'm_shift', 'Fluid Couplings', 'shift', 'wire-coil', 'Changing shape with feeling.', { flags: { formSurge: 1 }, stats: { haste: 0.08 } });
+mod(2, 'm_minerage', 'Kill Zone Sensor', 'works siege', 'radar-sweep', 'Knows where they come out. Waits there.', { flags: { killZone: 0.3 } });
+mod(3, 'm_exec', 'Mercy Protocol', 'shade grave', 'guillotine', 'Short, and mostly kind.', { flags: { execute: 0.12 } });
+mod(3, 'm_giant', 'Giantslayer Core', 'siege brawl', 'giant', 'The bigger they are, the more there is to hit.', { stats: { big: 0.3 } });
+mod(3, 'm_echo', 'Echo Lattice', 'arcane', 'echo-ripples', 'Says everything twice, sometimes.', { flags: { echo: 0.25 } });
+mod(3, 'm_refund', 'Kill Clock', 'shade arcane', 'sands-of-time', 'Every one of them buys you a moment.', { flags: { killRefund: 0.12 } });
+mod(3, 'm_nova', 'Cold Heart', 'arcane aegis', 'snowflake-2', 'Beats once every eight seconds.', { flags: { autoNova: 1 } });
+mod(3, 'm_laststand', 'Last Stand Circuit', 'brawl aegis', 'mineral-heart', 'Wakes up when you are nearly out.', { flags: { lastStand: 1 } });
+mod(3, 'm_droneleech', 'Symbiote Link', 'hive grave', 'linked-rings', 'They eat, you eat.', { flags: { droneLeech: 0.02 } });
+mod(3, 'm_shatter', 'Shatterpoint', 'arcane brawl', 'shattered-heart', 'Cold things break.', { flags: { shatter: 1 }, stats: { cryo: 0.12 } });
+mod(3, 'm_glass', 'Glass Reactor', 'arcane siege', 'glass-heart', 'Do not drop.', { stats: { dmg: 0.28, hullPct: -0.25 } });
+mod(3, 'm_wildfire', 'Wildfire', 'arcane', 'burning-forest', 'It spreads. That is the whole idea.', { flags: { wildfire: 1, burnHit: 0.12 } });
+mod(3, 'm_shieldburst', 'Nova Capacitor', 'aegis', 'bright-explosion', 'Break it and find out.', { flags: { shieldBurst: 1 }, stats: { shield: 40 } });
+mod(3, 'm_plague', 'Plague Engine', 'grave', 'plague-doctor-profile', 'One sick alien is a start.', { flags: { plague: 1, corrodeHit: 0.12 } });
+mod(4, 'm_meteor', 'Debris Magnet', 'siege arcane', 'falling-boulder', 'Things fall near you. Mostly on them.', { flags: { meteor: 1 } });
+mod(4, 'm_critchain', 'Resonant Edge', 'shade', 'crossed-slashes', 'A good cut travels.', { flags: { critChain: 2 }, stats: { crit: 0.08 } });
+mod(4, 'm_legion', 'Legion Kernel', 'hive', 'spectre-m4', 'Standing orders for a standing army.', { flags: { extraSummon: 2 }, stats: { summon: 0.25 } });
+mod(4, 'm_titan', 'Titan Heart', 'brawl aegis', 'heart-organ', 'Beats slowly. Has never stopped.', { stats: { hullPct: 0.3, armor: 15, repair: 1.5 } });
+mod(4, 'm_protean', 'Protean Lattice', 'shift', 'atomic-slashes', 'Every shape at once, nearly.', { stats: { haste: 0.3, dur: 0.3, hullPct: 0.1 } });
+mod(4, 'm_midas', 'Master Key', 'works', 'anvil-impact', 'Fits every machine you have ever built.', { stats: { dmg: 0.15, rate: 0.1, magnet: 0.5, area: 0.1 } });
 
 export const PARTS: Record<string, PartDef> = Object.fromEntries(P.map((p) => [p.id, p]));
 export const PART_LIST = P;
 
 /* ───────────── CHASSIS ───────────── */
-const slotLabels: Record<string, string> = {
-  head: 'Head', armL: 'Left Arm', armR: 'Right Arm', armL2: 'Lower Left Arm', armR2: 'Lower Right Arm',
-  shoL: 'Left Shoulder', shoR: 'Right Shoulder', shoL2: 'Left Rail', shoR2: 'Right Rail',
-  back: 'Back', back2: 'Second Back', legs: 'Legs', mod1: 'Module 1', mod2: 'Module 2', mod3: 'Module 3', mod4: 'Module 4', mod5: 'Module 5',
+/** The mech faces the player, so its own right side is on the left of the screen. Mounts are named the way they are seen. */
+export const SLOT_NAME: Record<string, string> = {
+  head: 'Head', armR: 'Left arm', armL: 'Right arm', armR2: 'Lower left arm', armL2: 'Lower right arm', shoR: 'Left shoulder', shoL: 'Right shoulder', shoR2: 'Left rail', shoL2: 'Right rail',
+  back: 'Back', back2: 'Second back', legs: 'Legs', mod1: 'Module 1', mod2: 'Module 2', mod3: 'Module 3', mod4: 'Module 4', mod5: 'Module 5',
 };
 const typeOf = (k: string): SlotType => k.startsWith('arm') ? 'arm' : k.startsWith('sho') ? 'shoulder' : k.startsWith('back') ? 'back' : k.startsWith('mod') ? 'mod' : (k as SlotType);
-const slots = (s: string): SlotDef[] => s.split(' ').map((key) => ({ key, type: typeOf(key), label: slotLabels[key] }));
-
+const slots = (s: string): SlotDef[] => s.split(' ').map((key) => ({ key, type: typeOf(key), label: SLOT_NAME[key] }));
+const frame = (tier: 1 | 2 | 3 | 4, id: string, name: string, tag: Tag, role: string, scale: number, sl: string, desc: string, trait: string, stats: PStats, x: { flags?: Flags; ability?: string; free?: boolean } = {}): ChassisDef =>
+  ({ id, name, tier, tag, role, scale, slots: slots(sl), desc, trait, stats, flags: x.flags, ability: x.ability, cost: x.free ? {} : tierCost(tier, tag, 2) });
 const C: ChassisDef[] = [
-  { id: 'junker', name: 'Junker', tier: 1, tag: 'works', role: 'Last resort', bp: 'start', scale: 0.88, cost: {}, slots: slots('head armL armR shoL legs mod1'),
-    desc: 'Whatever was left in the yard, welded into the shape of a mech. Always free, never good.', trait: 'Free to rebuild. Cannot be scrapped.',
-    stats: { hull: 270, armor: 10, energy: 90, energyRegen: 4.5, powerCap: 36, loadCap: 30 } },
-  { id: 'rivet', name: 'Rivet', tier: 1, tag: 'works', role: 'All-rounder', bp: 'start', scale: 1, cost: cost('fer90 cop40'), slots: slots('head armL armR shoL back legs mod1'),
-    desc: 'Dockyard loader frame. No weaknesses worth mentioning, no surprises either.', trait: '+8% attack speed.',
-    stats: { hull: 290, armor: 12, energy: 100, energyRegen: 5, powerCap: 42, loadCap: 34, atkSpd: 0.08 } },
-  { id: 'pugil', name: 'Pugil', tier: 1, tag: 'brawl', role: 'Brawler', bp: 'start', scale: 1.04, cost: cost('fer120 cop24'), slots: slots('head armL armR shoR legs mod1 mod2'),
-    desc: 'Prize-fighter from the pit leagues. Wants to be hugged by things it can hit.', trait: '+15% melee damage, 2% melee leech.',
-    stats: { hull: 370, armor: 18, energy: 80, energyRegen: 4, powerCap: 38, loadCap: 40, melee: 0.15, leech: 0.01 } },
-  { id: 'tinker', name: 'Tinker', tier: 1, tag: 'hive', role: 'Summoner', bp: 'start', scale: 0.92, cost: cost('fer60 cop70'), slots: slots('head armR shoL shoR back legs mod1'),
-    desc: 'Field engineer frame with more drone clamps than sense.', trait: '+1 summon cap, +15% summon strength.',
-    stats: { hull: 245, armor: 8, energy: 125, energyRegen: 6.5, powerCap: 46, loadCap: 32, summonCap: 1, summon: 0.15 } },
-  { id: 'bulwark', name: 'Bulwark', tier: 2, tag: 'aegis', role: 'Paladin', bp: 'shop', scale: 1.16, cost: cost('fer240 tit60 cop60'), slots: slots('head armL armR shoL shoR back legs mod1 mod2'),
-    desc: 'Civil-defense chassis. Built to stand in a doorway until everyone else is out.', trait: '+20% healing received, +60 shield.',
-    stats: { hull: 540, armor: 30, energy: 120, energyRegen: 6, powerCap: 74, loadCap: 78, healing: 0.2, shield: 60 } },
-  { id: 'heron', name: 'Heron', tier: 2, tag: 'arcane', role: 'Artillerist', bp: 'shop', scale: 1.06, cost: cost('fer120 lum60 cop110'), slots: slots('head armR shoL shoR back legs mod1 mod2 mod3'),
-    desc: 'Tall survey walker turned gun platform. All reach, no chin.', trait: '+20% ability damage, +10% range.',
-    stats: { hull: 360, armor: 14, energy: 180, energyRegen: 9, powerCap: 92, loadCap: 58, abil: 0.2, range: 0.1 } },
-  { id: 'shrike', name: 'Shrike', tier: 2, tag: 'shade', role: 'Assassin', bp: 'drop', scale: 0.95, cost: cost('tit70 cop90 sin20'), slots: slots('head armL armR back legs mod1 mod2 mod3'),
-    desc: 'Courier frame stripped to the wire. Leaves before the noise does.', trait: '+12% speed, +10% crit chance.',
-    stats: { hull: 330, armor: 12, energy: 130, energyRegen: 7, powerCap: 72, loadCap: 52, speedPct: 0.12, crit: 0.1 } },
-  { id: 'brood', name: 'Broodframe', tier: 2, tag: 'grave', role: 'Necromancer', bp: 'drop', scale: 1.1, cost: cost('chi140 ich110 fer120 sin14'), slots: slots('head armL shoL shoR back back2 legs mod1 mod2'),
-    desc: 'Half salvage, half autopsy. The Brood hesitate when they see it.', trait: '8% chance to raise slain enemies. +1 summon cap.',
-    stats: { hull: 410, armor: 16, energy: 160, energyRegen: 8, powerCap: 82, loadCap: 68, summonCap: 1 }, flags: { raise: 0.08 } },
-  { id: 'proteus', name: 'Proteus', tier: 3, tag: 'shift', role: 'Transformer', bp: 'drop', scale: 1.12, cost: cost('tit150 xen50 sin40 cop160'), slots: slots('head armL armR shoL back legs mod1 mod2 mod3'),
-    desc: 'Three machines that share a pilot. Cycle between Siege, Beast and Skimmer.', trait: 'Built-in transform. Forms are 25% stronger.', ability: 'proteus',
-    stats: { hull: 600, armor: 26, energy: 170, energyRegen: 9, powerCap: 112, loadCap: 104 } },
-  { id: 'colossus', name: 'Colossus', tier: 3, tag: 'brawl', role: 'Juggernaut', bp: 'drop', scale: 1.38, cost: cost('fer520 tit190 emb30'), slots: slots('head armL armR armL2 armR2 shoL shoR legs mod1 mod2'),
-    desc: 'Four arms, because two were not solving the problem.', trait: '+25 armor. Four arms.',
-    stats: { hull: 940, armor: 58, energy: 120, energyRegen: 6, powerCap: 126, loadCap: 180, speedPct: -0.08 } },
-  { id: 'choirframe', name: 'Cantor', tier: 3, tag: 'arcane', role: 'Archmage', bp: 'drop', scale: 1.1, cost: cost('lum170 psi40 cry40 cop140'), slots: slots('head armR shoL shoR shoL2 shoR2 back legs mod1 mod2 mod3'),
-    desc: 'Four shoulder rails around a tuned resonance core. It hums before it kills.', trait: '+25% ability damage, +15% haste.',
-    stats: { hull: 500, armor: 20, energy: 270, energyRegen: 14, powerCap: 160, loadCap: 106, abil: 0.25, haste: 0.15 } },
-  { id: 'foundry', name: 'Foundry', tier: 3, tag: 'works', role: 'Factory', bp: 'mastery', scale: 1.28, cost: cost('fer420 tit120 cop240 xen40'), slots: slots('head armL armR shoL shoR back back2 legs mod1 mod2 mod3'),
-    desc: 'A workshop with a cockpit. Digs, builds and defends its own hole.', trait: '+35% harvest. +2 summon cap. Repairs 1 integrity/s on every part.',
-    stats: { hull: 760, armor: 36, energy: 180, energyRegen: 9, powerCap: 142, loadCap: 170, harvest: 0.35, summonCap: 2, repair: 1 } },
-  { id: 'seraph', name: 'Seraph', tier: 4, tag: 'aegis', role: 'Exemplar', bp: 'boss', scale: 1.3, cost: cost('apx2 lum260 tit240 psi60'), slots: slots('head armL armR shoL shoR back back2 legs mod1 mod2 mod3 mod4'),
-    desc: 'Somebody finally built the poster.', trait: 'Once per battle, at 25% hull: 4 s of total immunity. +25% healing.', flags: { autoSeal: 1 },
-    stats: { hull: 1040, armor: 52, energy: 240, energyRegen: 13, powerCap: 210, loadCap: 200, healing: 0.25, shield: 160 } },
-  { id: 'revenant', name: 'Revenant', tier: 4, tag: 'grave', role: 'Lich', bp: 'boss', scale: 1.24, cost: cost('apx2 ich420 psi70 vgl30 sin90'), slots: slots('head armL armR shoL shoR shoL2 back back2 legs mod1 mod2 mod3 mod4'),
-    desc: 'It died in the first wave. It did not find that persuasive.', trait: 'Regenerates 0.6% hull per second. 12% raise chance. +2 summon cap.', flags: { raise: 0.12, regenHull: 0.006 },
-    stats: { hull: 860, armor: 34, energy: 260, energyRegen: 14, powerCap: 215, loadCap: 185, summonCap: 2, summon: 0.2 } },
-  { id: 'leviathan', name: 'Leviathan', tier: 4, tag: 'siege', role: 'Titan', bp: 'boss', scale: 1.55, cost: cost('apx3 fer1200 tit420 xen110 emb80'), slots: slots('head armL armR armL2 armR2 shoL shoR shoL2 shoR2 back legs mod1 mod2 mod3'),
-    desc: 'A battleship that disagrees with the ocean.', trait: '+20% damage, +15% range. Enormous.',
-    stats: { hull: 1450, armor: 74, energy: 240, energyRegen: 12, powerCap: 240, loadCap: 300, dmg: 0.2, range: 0.15, speedPct: -0.1 } },
-  { id: 'wraith', name: 'Riftwalker', tier: 4, tag: 'shade', role: 'Phantom', bp: 'mastery', scale: 1.04, cost: cost('apx2 vgl60 rif90 lum160'), slots: slots('head armL armR shoL back back2 legs mod1 mod2 mod3 mod4 mod5'),
-    desc: 'Built around a stable rift the size of a fist.', trait: '+15% dodge, +20% crit damage, five modules.',
-    stats: { hull: 680, armor: 26, energy: 260, energyRegen: 15, powerCap: 215, loadCap: 135, dodge: 0.15, critDmg: 0.2, crit: 0.1, speedPct: 0.1 } },
+  frame(1, 'junker', 'Junker', 'works', 'Last resort', 0.88, 'head armL armR shoL legs mod1', 'Whatever was left in the yard, welded into the shape of a mech.', 'Always free to rebuild.', { hull: 260, armor: 8, carry: 30 }, { free: true }),
+  frame(1, 'rivet', 'Rivet', 'works', 'All-rounder', 1, 'head armL armR shoL back legs mod1', 'Dockyard loader frame. No weaknesses worth mentioning, no surprises either.', '+8% fire rate.', { hull: 300, armor: 10, carry: 34, rate: 0.08 }),
+  frame(1, 'pugil', 'Pugil', 'brawl', 'Brawler', 1.04, 'head armL armR shoR legs mod1 mod2', 'Prize-fighter from the pit leagues. Wants to be hugged by things it can hit.', '+15% melee damage. Thick hull.', { hull: 390, armor: 16, carry: 40, melee: 0.15, leech: 0.004 }),
+  frame(1, 'tinker', 'Tinker', 'hive', 'Summoner', 0.92, 'head armR shoL shoR back legs mod1', 'Field engineer frame with more drone clamps than sense.', '+20% summon strength.', { hull: 300, armor: 10, carry: 32, summon: 0.2 }),
+  frame(2, 'bulwark', 'Bulwark', 'aegis', 'Paladin', 1.16, 'head armL armR shoL shoR back legs mod1 mod2', 'Civil-defense chassis. Built to stand in a doorway until everyone else is out.', '+20% repair received, +40 shield.', { hull: 480, armor: 24, carry: 78, healing: 0.2, shield: 40 }),
+  frame(2, 'heron', 'Heron', 'arcane', 'Artillerist', 1.06, 'head armR shoL shoR back legs mod1 mod2 mod3', 'Tall survey walker turned gun platform. All reach, no chin.', '+15% area, +10% range.', { hull: 350, armor: 12, carry: 58, area: 0.15, range: 0.1 }),
+  frame(2, 'shrike', 'Shrike', 'shade', 'Assassin', 0.95, 'head armL armR back legs mod1 mod2 mod3', 'Courier frame stripped to the wire. Leaves before the noise does.', '+10% speed, +10% critical chance.', { hull: 330, armor: 10, carry: 52, speedPct: 0.1, crit: 0.1 }),
+  frame(2, 'brood', 'Broodframe', 'grave', 'Necromancer', 1.1, 'head armL shoL shoR back back2 legs mod1 mod2', 'Half salvage, half autopsy. The Brood hesitate when they see it.', '6% of kills get back up on your side.', { hull: 400, armor: 14, carry: 68, summon: 0.1 }, { flags: { raise: 0.06 } }),
+  frame(3, 'proteus', 'Proteus', 'shift', 'Transformer', 1.12, 'head armL armR shoL back legs mod1 mod2 mod3', 'Three machines that share a pilot.', 'Built-in shape change: siege, beast, skimmer.', { hull: 540, armor: 20, carry: 104 }, { ability: 'proteus' }),
+  frame(3, 'colossus', 'Colossus', 'brawl', 'Juggernaut', 1.38, 'head armL armR armL2 armR2 shoL shoR legs mod1 mod2', 'Four arms, because two were not solving the problem.', 'Four arms and a very thick hull. Slow.', { hull: 780, armor: 40, carry: 180, speedPct: -0.08 }),
+  frame(3, 'choirframe', 'Cantor', 'arcane', 'Archmage', 1.1, 'head armR shoL shoR shoL2 shoR2 back legs mod1 mod2 mod3', 'Four shoulder rails around a tuned resonance core. It hums before it kills.', '+20% area, +15% ability recharge.', { hull: 470, armor: 16, carry: 106, area: 0.2, haste: 0.15 }),
+  frame(3, 'foundry', 'Foundry', 'works', 'Factory', 1.28, 'head armL armR shoL shoR back back2 legs mod1 mod2 mod3', 'A workshop with a cockpit. Digs in, builds, and defends its own hole.', '+25% summon strength. Repairs itself.', { hull: 640, armor: 28, carry: 170, summon: 0.25, repair: 1.5 }),
+  frame(4, 'seraph', 'Seraph', 'aegis', 'Exemplar', 1.3, 'head armL armR shoL shoR back back2 legs mod1 mod2 mod3 mod4', 'Somebody finally built the poster.', 'Once per run at 25% hull: 4 s of immunity.', { hull: 860, armor: 40, carry: 200, healing: 0.25, shield: 90 }, { flags: { autoSeal: 1 } }),
+  frame(4, 'revenant', 'Revenant', 'grave', 'Lich', 1.24, 'head armL armR shoL shoR shoL2 back back2 legs mod1 mod2 mod3 mod4', 'It died in the first wave. It did not find that persuasive.', '10% of kills get up. Repairs itself.', { hull: 740, armor: 28, carry: 185, summon: 0.2, repair: 2.5 }, { flags: { raise: 0.1 } }),
+  frame(4, 'leviathan', 'Leviathan', 'siege', 'Titan', 1.55, 'head armL armR armL2 armR2 shoL shoR shoL2 shoR2 back legs mod1 mod2 mod3', 'A battleship that disagrees with the ocean.', 'Eight weapon mounts. Enormous, and slow.', { hull: 1150, armor: 54, carry: 300, range: 0.12, speedPct: -0.12 }),
+  frame(4, 'wraith', 'Riftwalker', 'shade', 'Phantom', 1.04, 'head armL armR shoL back back2 legs mod1 mod2 mod3 mod4 mod5', 'Built around a stable rift the size of a fist.', '+15% dodge, +15% critical chance, five modules.', { hull: 600, armor: 20, carry: 135, dodge: 0.15, crit: 0.15, speedPct: 0.08 }),
 ];
 export const CHASSIS: Record<string, ChassisDef> = Object.fromEntries(C.map((c) => [c.id, c]));
 export const CHASSIS_LIST = C;
 export const SLOT_LABEL: Record<SlotType, string> = { head: 'Head', arm: 'Arm', shoulder: 'Shoulder', back: 'Back', legs: 'Legs', mod: 'Module' };
+export const isWeaponSlot = (t: SlotType) => t === 'arm' || t === 'shoulder';

@@ -1,17 +1,17 @@
-import type { Save } from '../game/model';
 import type { Quality } from '../render/gfx';
+import { SAVE_VERSION, type Save } from '../game/model';
+import { migrate } from '../game/migrate';
 
-const KEY = 'riftwright', V = 1;
-export interface Settings { master: number; sfx: number; music: number; quality: Quality; shake: number; scale: number; scheme: 'classic' | 'wasd'; keys: string[]; quickCast: boolean; numbers: boolean; edgePan: boolean; reduced: boolean; tips: boolean }
-export const DEFAULTS: Settings = { master: 0.8, sfx: 0.8, music: 0.5, quality: 'high', shake: 1, scale: 1, scheme: 'classic', keys: ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyD', 'KeyF', 'Space'], quickCast: true, numbers: true, edgePan: false, reduced: false, tips: true };
-export const WASD_KEYS = ['KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyC', 'KeyV', 'Space'];
+const KEY = 'riftwright';
+export interface Settings { master: number; sfx: number; music: number; quality: Quality | 'auto'; shake: number; scale: number; numbers: boolean; reduced: boolean; tips: boolean; zoom: number }
+export const DEFAULTS: Settings = { master: 0.8, sfx: 0.8, music: 0.5, quality: 'auto', shake: 1, scale: 1, numbers: true, reduced: false, tips: true, zoom: 1 };
 const read = (k: string) => { try { return localStorage.getItem(`${KEY}:${k}`); } catch { return null; } };
 const write = (k: string, v: string) => { try { localStorage.setItem(`${KEY}:${k}`, v); return true; } catch { return false; } };
 
-export const loadSettings = (): Settings => { try { return { ...DEFAULTS, ...JSON.parse(read('settings') ?? '{}') }; } catch { return { ...DEFAULTS }; } };
+export const loadSettings = (): Settings => { try { const s = JSON.parse(read('settings') ?? '{}'); return Object.fromEntries(Object.entries(DEFAULTS).map(([k, v]) => [k, typeof s[k] === typeof v ? s[k] : v])) as unknown as Settings; } catch { return { ...DEFAULTS }; } };
 export const storeSettings = (s: Settings) => write('settings', JSON.stringify(s));
 export const encode = (s: Save) => JSON.stringify(s);
-export function decode(t: string): Save | null { try { const s = JSON.parse(t) as Save; if (!s || typeof s !== 'object' || s.v > V || !Array.isArray(s.mechs) || !s.mats || !s.regions || !Array.isArray(s.inv)) return null; return s; } catch { return null; } }
+export function decode(t: string): Save | null { try { const s = JSON.parse(t); if (!s || typeof s !== 'object' || !Array.isArray(s.mechs) || !s.mechs.length || !s.mats || !Array.isArray(s.inv)) return null; return s.v === SAVE_VERSION ? (s as Save) : s.v < SAVE_VERSION ? migrate(s) : null; } catch { return null; } }
 /** The previous good copy is kept, so an interrupted write never costs a workshop. */
 export const storeSave = (s: Save) => { const k = `slot${s.slot}`, prev = read(k); const ok = write(k, encode(s)); if (ok && prev) write(k + ':bak', prev); return ok; };
 export const loadSave = (slot: number): Save | null => decode(read(`slot${slot}`) ?? '') ?? decode(read(`slot${slot}:bak`) ?? '');

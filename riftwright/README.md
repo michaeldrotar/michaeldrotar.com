@@ -1,6 +1,6 @@
 # Riftwright
 
-A browser game about building mechs and sending them through alien rifts. Weld a mech together in the workshop, pilot it through an operation in MOBA-style combat, then repair, scrap or replace what comes back. Mechs can be lost. Builder skills and blueprints stay.
+A browser game about building mechs and holding the line against alien rifts. Put a mech together in the bay, pick a front and stay on it for twenty minutes: weapons fire on their own, you do the moving, and upgrades arrive while you fight. A mech that goes down loses parts. Designs, training and mastery stay.
 
 ## Run
 
@@ -13,17 +13,24 @@ npm run dev    # http://localhost:5290/riftwright/
 
 ## Controls
 
-| Input | Action |
-| --- | --- |
-| Right click | Move, attack, mine |
-| A, then click | Attack-move |
-| S / H | Stop / hold position |
-| Q W E R D F Space | Abilities, aimed at the cursor |
-| Shift | Queue orders |
-| Y, mouse wheel | Camera lock, zoom |
-| Tab / Esc | Build details / pause |
+| | Gamepad | Keyboard and mouse | Touch |
+| --- | --- | --- | --- |
+| Move | Left stick | WASD, arrows, or hold left click | Drag anywhere |
+| Abilities | A X Y B | Space Q E R | Buttons |
+| Take an upgrade | D-pad left, up, right | 1 2 3 | Tap the card |
+| Reroll, banish | D-pad down, LB | 4, 5 | Buttons |
+| Map, pause | View, Menu | Tab, Esc | Buttons |
+| Zoom | Right stick | Mouse wheel | Pause menu |
 
-WASD movement and key rebinding are in Settings.
+Menus work with a stick or D-pad, arrow keys, mouse or touch.
+
+## A run
+
+- Quests start at 2, 5, 10 and 15 minutes. The boss arrives at 20.
+- The run ends when the boss dies, the mech goes down or the base falls.
+- A part's 4th, 8th and 12th bonus in a run each unlock something special. Quest rewards count as three.
+- Two parts with three bonuses each can combine into a synergy.
+- Every weapon mount left empty makes the others 20% stronger.
 
 ## Saves
 
@@ -33,12 +40,12 @@ Three slots in the browser's local storage. Export and import codes are on the t
 
 | Path | Contents |
 | --- | --- |
-| `src/data` | Parts, chassis, aliens, regions, skills, events, story |
-| `src/game` | Workshop economy, operations, progression, saves |
-| `src/sim` | Battle simulation, free of DOM and rendering |
+| `src/data` | Parts, families, aliens, fronts, upgrades, projects, story |
+| `src/game` | Workshop, saves, what a run earns or costs |
+| `src/sim` | The run itself, free of DOM and rendering |
 | `src/render` | Three.js scenes, models and effects |
 | `src/ui` | Menus and battle HUD |
 
-`npm test` runs the tests. `npm run balance` has a bot fight every mission type with a range of rigs, and `npm run campaign -- 0 45` plays a whole career with starter 0 for 45 seconds.
+`npm test` runs the tests. `npm run balance -- gunner farm 1 2` has a bot play two whole runs with the Gunner on the farm at threat 1. After using a new icon name, run `npm run icons`.
 
 Icons are from [game-icons.net](https://game-icons.net), CC BY 3.0.

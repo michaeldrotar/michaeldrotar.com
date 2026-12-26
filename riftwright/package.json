@@ -9,8 +9,7 @@
     "start": "vite preview --port 5290 --strictPort",
     "test": "vitest run",
     "icons": "tsx scripts/icons.ts",
-    "balance": "sh scripts/balance.sh",
-    "campaign": "tsx scripts/campaign.ts"
+    "balance": "tsx scripts/balance.ts"
   },
   "dependencies": {
     "@fontsource-variable/big-shoulders-stencil": "^5.3.1",
