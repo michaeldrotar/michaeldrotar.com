@@ -46,7 +46,7 @@ export class Decals {
       else if(k==3){if(d>1.||d<vD.x)discard;a=.16+.1*ht+step(d,vD.x+(1.-vD.x)*p)*.2+ed(d,1.,th*2.)+ed(d,vD.x,th*2.);solid=.25;}
       else if(k==4){float q=1.-(1.-p)*(1.-p);float w=.10+.16*(1.-p);a=smoothstep(w,0.,abs(d-q*(1.-w)))*(1.-p)*1.4+smoothstep(q,q*.3,d)*0.+(d<q?.16*(1.-p):0.);}
       else if(k==5){float dash=vD.x>0.?smoothstep(.35,.45,abs(fract(ang/6.2832*vD.x+uTime*vD.y)-.5)*2.):1.;a=ed(d,1.-th,th*1.3)*dash;}
-      else if(k==6){float n=vn(vec3(vW*1.1,uTime*2.2))*.6+vn(vec3(vW*2.7,uTime*3.4))*.4;float e=smoothstep(1.,.55,d+n*.35);a=e*smoothstep(.35,.75,n)*1.4+e*.22;c=mix(vec3(1.,.16,.02),vec3(1.,.72,.2),smoothstep(.45,.8,n));solid=.1;}
+      else if(k==6){float z=1./(1.+R*.12);float n=vn(vec3(vW*1.3*z,uTime*1.6))*.65+vn(vec3(vW*3.1*z+uTime*.4,uTime*2.2))*.35;float e=smoothstep(1.,.55,d+n*.35);a=(e*smoothstep(.35,.8,n)*1.3+e*.2)*mix(1.,.5,smoothstep(3.,9.,R));c=mix(vec3(1.,.16,.02),vec3(1.,.72,.2),smoothstep(.45,.8,n));solid=.1;}
       else if(k==7){float n=vn(vec3(vW*.9,uTime*.4))*.6+vn(vec3(vW*2.6,uTime*.8))*.4;float e=smoothstep(1.,.86,d+n*.28);float b=smoothstep(.72,.8,vn(vec3(vW*2.2,uTime*1.3)));a=e*(.55+b*.6)+ed(d+n*.28,.93,.06)*.7;c=mix(c*.35,c*1.3,b+ed(d+n*.28,.93,.07));solid=.75;}
       else if(k==8){float n=vn(vec3(vW*5.,uTime*3.));float s=vn(vec3(vW*1.3+uTime*.7,uTime));a=smoothstep(1.,.7,d)*(smoothstep(.66,.8,n)*1.3+.14+.2*s)+ed(d,.96,.03)*.6;}
       else if(k==9){float r=smoothstep(.5,.0,abs(fract(ang/6.2832*12.+uTime*.12)-.5));a=smoothstep(1.,.2,d)*(.16+.3*r)+ed(d,.95,.025)+ed(d,.62,.018)*.8+ed(d,.3,.02)*.5;}

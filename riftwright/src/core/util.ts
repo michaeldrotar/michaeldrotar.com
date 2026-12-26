@@ -43,8 +43,8 @@ export const turn = (a: number, b: number, max: number) => a + clamp(angDiff(a, 
 export const dist = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz);
 export const fmt = (n: number) => {
   const a = Math.abs(n);
-  if (a >= 1e6) return (n / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M';
-  if (a >= 1e4) return (n / 1e3).toFixed(a >= 1e5 ? 0 : 1) + 'k';
+  if (a >= 1e6) return +(n / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M';
+  if (a >= 1e4) return +(n / 1e3).toFixed(a >= 1e5 ? 0 : 1) + 'k';
   return String(Math.round(n));
 };
 export const pct = (n: number) => `${Math.round(n * 100)}%`;
