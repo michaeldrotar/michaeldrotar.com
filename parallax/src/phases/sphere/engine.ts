@@ -136,8 +136,10 @@ export function shine(g: Game, l: SphereState, cells: (Kind | null)[] = l.cells,
   const lv = (k: Kind) => power(k, level[k] ?? 0)
   const mirror = 0.3 * g.stat('d.mirror') * lv('mirror')
   const cooling = 0.7 * g.stat('d.cool') * lv('radiator')
-  const relay = lv('relay')
-  const lens = lv('lens')
+  const relay = lv('relay') * g.stat('d.relay')
+  const lens = lv('lens') * g.stat('d.lens')
+  const shade = 1 - (1 - SHADE) * g.stat('d.shade')
+  const [inner, outer, lone, crowd, trio] = [g.stat('d.inner'), g.stat('d.outer'), g.stat('d.lone'), g.stat('d.crowd'), g.stat('d.trio')]
   const light: number[] = new Array(n).fill(0)
   const extra: number[] = new Array(n).fill(0)
   const focus: number[] = new Array(n).fill(1)
@@ -155,8 +157,9 @@ export function shine(g: Game, l: SphereState, cells: (Kind | null)[] = l.cells,
     }
   }
   for (let i = 0; i < n; i++) {
-    let v = FALL[GRID[i].ring]
-    for (const b of GRID[i].between) if (cells[b] && cells[b] !== 'relay' && cells[b] !== 'lens') v *= SHADE
+    const ring = GRID[i].ring
+    let v = FALL[ring] * (ring < 3 ? inner : outer)
+    for (const b of GRID[i].between) if (cells[b] && cells[b] !== 'relay' && cells[b] !== 'lens') v *= shade
     light[i] = v
   }
   for (let i = 0; i < n; i++) {
@@ -172,13 +175,17 @@ export function shine(g: Game, l: SphereState, cells: (Kind | null)[] = l.cells,
   for (let i = 0; i < n; i++) {
     if (!works(cells[i])) continue
     ease[i] = (1 + (light[i] + warm[i]) / cool[i] / 2.5) ** -0.75
-    if (cells[i] === 'collector') energy += light[i] * focus[i] * ease[i]
+    if (cells[i] === 'collector') {
+      let near = 0
+      around(i, (j) => { if (cells[j] === 'collector') near++ })
+      energy += light[i] * focus[i] * ease[i] * (1 + crowd * near) * (near === 0 ? lone : near === 2 ? trio : 1)
+    }
     else lattice += light[i] * ease[i]
   }
   return { light, focus, ease, energy: energy * g.stat('d.collect') * lv('collector'), lattice: lattice * g.stat('d.foundry') * lv('foundry') }
 }
 
-const worth = (energy: number) => (0.25 + energy * 0.45) ** 0.5
+const worth = (energy: number) => (0.25 + energy * 0.45) ** 0.36
 
 // ── Building ───────────────────────────────────────────────────────────────
 

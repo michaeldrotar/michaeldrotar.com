@@ -53,7 +53,7 @@ export type GameEvent =
   | { type: 'reborn'; echoes: number }
   | { type: 'change' }
 
-type Goal = { kind: 'star'; con: string; i: number; cost: number } | { kind: 'gate'; cost: number }
+export type Goal = { kind: 'star'; con: string; i: number; cost: number } | { kind: 'gate'; cost: number }
 
 /** Seconds away that simply pass. Anything longer is saved. */
 export const BRIEF = 300
@@ -77,6 +77,16 @@ export class Game {
   constructor(s: Save = fresh()) {
     this.s = s
     this.refresh()
+    if (s.era < 2) this.convert()
+  }
+
+  /** Bring energy earned under older, higher prices into line: enough for the next star, at a rate that suits the phase. */
+  private convert() {
+    const s = this.s
+    s.era = 2
+    s.energy = Math.min(s.energy, ...this.goals().map((x) => x.cost))
+    s.legacy = Math.min(s.legacy, 2 * (this.prices.base[s.phase] ?? 1))
+    this.touch()
   }
 
   on(f: (e: GameEvent) => void) {
@@ -105,8 +115,8 @@ export class Game {
   driver(d: DriverName): number {
     const s = this.s
     switch (d) {
-      case 'stars': return this.starCount
-      case 'cons': return this.finished.length
+      case 'stars': return CONSTELLATIONS.reduce((n, c) => (c.phase === s.phase && !c.dream ? n + c.fx.filter((_, i) => s.stars[`${c.id}.${i}`]).length : n), 0)
+      case 'cons': return this.finished.filter((id) => CON[id].phase === s.phase && !CON[id].dream).length
       case 'firsts': return s.firsts.length
       case 'log': return Math.log10(1 + s.allTime)
       case 'mastery': return Object.keys(s.mastery).reduce((n, k) => n + this.mastery(+k as PhaseId), 0)
@@ -115,6 +125,7 @@ export class Game {
       case 'days': return Math.sqrt(s.tau / 86400)
       case 'cycle': return s.cycle - 1
       case 'filaments': return s.filaments.length
+      case 'kept': return s.keep.length
     }
   }
 
@@ -151,19 +162,31 @@ export class Game {
         }
       }
     }
+    // What strengthens other stars has to be known before them.
+    const early = (k: StatName) => {
+      let m = 1
+      for (const c of CONSTELLATIONS) {
+        if (!c.dream || this.asleep(c.id)) continue
+        const lit = c.fx.filter((_, i) => s.stars[`${c.id}.${i}`])
+        if (this.finished.includes(c.id)) lit.push(c.bonus)
+        for (const f of lit) for (const e of parse(f).options[0]) if ('stat' in e && e.stat === k) m *= e.v
+      }
+      return m
+    }
+    const [rise, reflect] = [early('rise'), early('reflect')]
     for (const c of CONSTELLATIONS) {
       if (this.asleep(c.id)) continue
       const gone = s.swallowed.includes(c.id)
-      const up = s.ascendant.includes(c.id) && this.finished.includes(c.id) ? 1.15 : 1
+      const up = s.ascendant.includes(c.id) && this.finished.includes(c.id) ? 1 + 0.15 * rise : 1
       for (let i = 0; i < c.fx.length; i++) {
         const id = `${c.id}.${i}`
-        const rank = s.stars[id]
-        if (!rank) continue
+        if (!s.stars[id]) continue
         const fx = parse(c.fx[i])
+        const rank = Math.min(s.stars[id], fx.ranks)
         let list = fx.options[s.choice[id] ?? 0]
         // A swallowed star keeps its weight and loses its use.
         if (gone) list = list.filter((e) => 'stat' in e && e.stat === 'energy')
-        apply(list, rank, up * (s.reflected.includes(id) ? 1.3 : 1))
+        apply(list, rank, up * (s.reflected.includes(id) ? 1 + 0.3 * reflect : 1))
       }
       if (gone || this.finished.includes(c.id)) {
         let list = parse(c.bonus).options[0]
@@ -244,7 +267,7 @@ export class Game {
     const now = this.now()
     let p = this.flow
     if (s.gifts.some((g) => g.id === 'rush' && g.until > now)) p *= 3
-    if (s.dark.includes('tides')) p *= 1 + 0.5 * this.stat('tide') * Math.max(0, this.tide())
+    if (s.dark.includes('tides')) p *= 1 + 0.5 * this.stat('tide') * this.stat('high') * Math.max(0, this.tide())
     return p
   }
 
@@ -261,7 +284,7 @@ export class Game {
     s.phaseTau += tau
     if (s.companion) {
       const before = Math.floor(this.bond(s.companion))
-      s.bond[s.companion] = (s.bond[s.companion] ?? 0) + tau
+      s.bond[s.companion] = (s.bond[s.companion] ?? 0) + tau * this.stat('bond')
       if (Math.floor(this.bond(s.companion)) !== before) this.touch()
     }
     if (s.crossed) s.shadow += this.shadowRate() * tau
@@ -318,7 +341,7 @@ export class Game {
     const now = this.now()
     let m = this.stat('active')
     if (s.gifts.some((g) => g.id === 'play' && g.until > now)) m *= 2
-    if (s.dark.includes('tides')) m *= 1 + 0.5 * this.stat('tide') * Math.max(0, -this.tide())
+    if (s.dark.includes('tides')) m *= 1 + 0.5 * this.stat('tide') * this.stat('low') * Math.max(0, -this.tide())
     if (this.playRate > FULL_PLAY) sec *= FULL_PLAY / this.playRate
     this.paid += sec
     s.mastery[place] = (s.mastery[place] ?? 0) + sec
@@ -362,7 +385,7 @@ export class Game {
 
   /** How fast saved time runs: the middle of the tides and without gifts, so that no moment is a bad one to spend it. */
   private get steady() {
-    return this.flow * (this.s.dark.includes('tides') ? 1 + (0.5 * this.stat('tide')) / Math.PI : 1)
+    return this.flow * (this.s.dark.includes('tides') ? 1 + (0.5 * this.stat('tide') * this.stat('high')) / Math.PI : 1)
   }
 
   /** The next price that is still out of reach. */
@@ -372,17 +395,16 @@ export class Game {
     return Math.min(...this.goals().map((g) => g.cost).concat(eats).filter((c) => c > e))
   }
 
-  /** Saved seconds that would bring the next star within reach, at the present rate. */
-  untilNext(): number {
-    return (this.ahead() - this.s.energy) / Math.max(1e-9, this.rate() * this.steady)
+  /** Saved seconds that would earn the price `to`, or bring the next star within reach, at the present rate. */
+  until(to = this.ahead()): number {
+    return (to - this.s.energy) / Math.max(1e-9, this.rate() * this.steady)
   }
 
-  /** Spend saved time. Stops early, and returns true, when something new comes within reach. */
-  spend(sec: number): boolean {
+  /** Spend saved time. Stops early, and returns true, when there is enough for `goal`: by default, for anything new. */
+  spend(sec: number, goal = this.ahead()): boolean {
     const s = this.s
     sec = Math.min(sec, s.saved)
     if (!this.auto || !(sec > 0)) return false
-    const goal = this.ahead()
     const n = Math.min(200, Math.ceil(sec / 60))
     for (let i = 0; i < n && s.energy < goal; i++) {
       s.saved = Math.max(0, s.saved - sec / n)
@@ -451,7 +473,7 @@ export class Game {
   }
 
   /** Everything that energy could buy next, whether or not there is enough yet. */
-  private goals(): Goal[] {
+  goals(): Goal[] {
     const out: Goal[] = []
     for (const c of CONSTELLATIONS) {
       if (this.s.swallowed.includes(c.id) || this.asleep(c.id)) continue
@@ -464,11 +486,6 @@ export class Game {
     const gate = this.gate()
     if (gate?.ready) out.push({ kind: 'gate', cost: gate.cost })
     return out
-  }
-
-  /** The cheapest thing left to work toward. */
-  nearest(): Goal | null {
-    return this.goals().reduce<Goal | null>((a, b) => (a && a.cost <= b.cost ? a : b), null)
   }
 
   buy(id: string): boolean {
@@ -562,11 +579,11 @@ export class Game {
     const c = CON[id]
     const s = this.s
     let g = 1.06 + 0.006 * c.fx.filter((_, i) => s.stars[`${id}.${i}`]).length
-    if (this.finished.includes(id)) g += 0.06
+    if (this.finished.includes(id)) g += 0.06 * this.stat('h.whole')
     const last = s.swallowed.at(-1)
     if (last) {
       const d = Math.hypot(SKY[id].x - SKY[last].x, SKY[id].y - SKY[last].y)
-      g += 0.14 * Math.max(0, 1 - d / 55)
+      g += 0.14 * this.stat('h.near') * Math.max(0, 1 - d / 55)
     }
     return 1 + (g - 1) * (1 + (this.stat('h.mass') - 1) * 2)
   }

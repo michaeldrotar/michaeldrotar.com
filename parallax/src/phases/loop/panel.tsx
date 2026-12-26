@@ -3,7 +3,7 @@ import { mult, num } from '../../core/format'
 import { rgbCss } from '../../gfx/gfx'
 import { app, redraw, useLive } from '../../ui/app'
 import { Button, Section, Stat } from '../../ui/kit'
-import { ballsInPlay, BEATS, BEAT_IDS, known, levelCost, loopEngine, play, slots, why, type Beat, type LoopState } from './engine'
+import { ballsInPlay, BEATS, BEAT_IDS, known, levelCost, loopEngine, play, slots, why, worth as worthOf, type Beat, type LoopState } from './engine'
 import './panel.css'
 
 export function LoopPanel() {
@@ -19,10 +19,10 @@ export function LoopPanel() {
   const change = (i: number, b: Beat | null) => {
     const ring = [...l.ring]
     ring[i] = b
-    return (play(g, l, ring).total / Math.max(1e-9, now.total)) ** 0.8
+    return worthOf(play(g, l, ring).total / Math.max(1e-9, now.total))
   }
   /** What one more level would do for the ring as it stands. */
-  const stronger = (b: Beat) => (play(g, { ...l, level: { ...l.level, [b]: (l.level[b] ?? 0) + 1 } }).total / Math.max(1e-9, now.total)) ** 0.8
+  const stronger = (b: Beat) => worthOf(play(g, { ...l, level: { ...l.level, [b]: (l.level[b] ?? 0) + 1 } }).total / Math.max(1e-9, now.total))
   const set = (i: number, b: Beat | null) => {
     l.ring[i] = b
     app.sound.note(BEAT_IDS.indexOf(b ?? 'pulse') + 2, { vol: 0.4 })

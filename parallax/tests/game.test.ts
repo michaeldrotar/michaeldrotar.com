@@ -176,6 +176,25 @@ describe('time', () => {
   })
 })
 
+it('spends saved time on the star the player chose, past cheaper ones', () => {
+  const { g, wait } = at(5)
+  g.s.energy = 0
+  wait(60 * 24 * HOUR)
+  const dear = Math.max(...g.goals().filter((x) => x.kind === 'star').map((x) => x.cost))
+  expect(g.spend(g.s.saved, dear)).toBe(true)
+  expect(g.s.energy).toBeGreaterThanOrEqual(dear)
+  expect(g.affordable().length).toBeGreaterThan(1)
+})
+
+it('offers a first star that four hits always pay for', () => {
+  for (const [life] of PRICES.entries()) {
+    const g = new Game({ ...fresh(0), cycle: life + 1 })
+    g.s.count.hits = 4
+    g.s.energy = 1
+    expect(g.canBuy('Lyr.0')).toBe(true)
+  }
+})
+
 describe('gates', () => {
   it('open for a finished constellation and enough energy, then start the next phase', () => {
     for (const from of [2, 3, 4, 5, 6, 7, 8, 9] as PhaseId[]) {
@@ -251,10 +270,13 @@ describe('later lives', () => {
   })
 
   it('raises a limited number of finished constellations', () => {
-    const before = g.stat('energy')
+    const before = g.stat('a.density')
+    g.s.ascendant = []
+    g.toggleAscendant('Tau')
+    expect(g.stat('a.density')).toBeGreaterThan(before)
+    g.toggleAscendant('Tau')
     const ok = g.finished.map((c) => g.toggleAscendant(c)).filter(Boolean).length
     expect(ok).toBe(Math.floor(g.stat('ascend')))
-    expect(g.stat('energy')).toBeGreaterThan(before)
   })
 
   it('ties finished constellations, without crossings', () => {
@@ -339,6 +361,18 @@ describe('saves', () => {
   it('survive a round trip as text', () => {
     const { g } = at(6)
     expect(decode(encode(g.s))).toEqual(JSON.parse(JSON.stringify(g.s)))
+  })
+
+  it('from before the prices changed keep their stars, with energy for the next one only', () => {
+    const { g } = at(4)
+    const { era, ...old } = g.s
+    const now = new Game(decode(encode({ ...old, energy: 1e30, legacy: 1e30 } as any)))
+    expect(now.s.stars).toEqual(g.s.stars)
+    expect(now.affordable().length).toBeGreaterThan(0)
+    expect(now.s.energy).toBeLessThan(now.gate()!.cost)
+    expect(now.rate()).toBeLessThan(g.rate() * 10)
+    const again = new Game(decode(encode({ ...now.s, energy: 1e30 })))
+    expect(again.s.energy).toBe(1e30)
   })
 
   it('refuse text that is not a save', () => {

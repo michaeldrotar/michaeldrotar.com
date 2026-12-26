@@ -61,7 +61,8 @@ LIVES.forEach((life, index) => {
   /** Light a star, setting its price to `share` of what is held. */
   const light = (id: string, share: number) => {
     const rank = g.rank(id)
-    const price = nice(g.s.energy * share)
+    // The first star of all is within reach as soon as it can be seen.
+    const price = id === 'Lyr.0' ? 1 : nice(g.s.energy * share)
     ;(prices.cost[id] ??= [])[rank] = price
     g.s.energy = Math.max(0, g.s.energy - price)
     g.s.stars[id] = rank + 1

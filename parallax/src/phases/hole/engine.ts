@@ -57,12 +57,13 @@ const UNIT = 2e7
 export const partCost = (l: HoleState, p: Part) => UNIT * FIRST[p] * GROW[p] ** l.level[p]
 
 /** Everything the stars and the hole itself decide, read once. */
-export interface Env { dilation: number; reach: number; tide: number; spin: number }
+export interface Env { dilation: number; reach: number; tide: number; spin: number; extra: Record<Exclude<Part, 'tether'>, number> }
 export const env = (g: Game): Env => ({
   dilation: own(g, 'h.dilation'),
   reach: reach(g),
   tide: own(g, 'h.tide'),
   spin: own(g, 'local') * Math.sqrt(g.s.mass),
+  extra: { lens: own(g, 'h.lens'), disc: own(g, 'h.disc'), jet: own(g, 'h.jet'), clock: own(g, 'h.clock') },
 })
 
 interface Eaten { add: Record<string, number>; mul: Record<string, number>; flags: Set<string> }
@@ -106,9 +107,10 @@ export interface Look { stretch: number; load: number; strain: number; out: numb
 
 /** What an orbit at `r` is worth. `strain` is where the wear settles; `out` and `spin` leave it out. */
 export function look(e: Env, v: Record<Part, number>, r: number, burning = 0): Look {
+  const { lens, disc, jet, clock } = e.extra
   const gap = r - 1
   const d = Math.sqrt(r / gap)
-  const stretch = 1 + (d - 1) * e.dilation * 1.03 ** v.clock
+  const stretch = 1 + (d - 1) * e.dilation * 1.03 ** (v.clock + clock)
   const load = (3 * d * d * 1.014 ** v.disc) / (r * r * r * e.tide * 1.027 ** v.tether * (1 + burning))
   // The lens looks at the ring of light: from much higher or lower it sees less of it.
   const off = Math.log(gap / (RING - 1))
@@ -117,8 +119,8 @@ export function look(e: Env, v: Record<Part, number>, r: number, burning = 0): L
     stretch,
     load,
     strain: (load * load) / (1 + load * load),
-    out: stretch * 1.032 ** (v.lens * see) * 1.026 ** v.disc,
-    spin: e.spin * 1.072 ** v.jet * (0.4 + 1 / gap ** 1.2),
+    out: stretch * 1.032 ** ((v.lens + lens) * see) * 1.026 ** (v.disc + disc),
+    spin: e.spin * 1.072 ** (v.jet + jet) * (0.4 + 1 / gap ** 1.2),
   }
 }
 const KEEP = 0.92
@@ -158,7 +160,8 @@ export const canHold = (g: Game) => g.has('h.orbit') || eaten(g).flags.has('h.or
 export const holds = (g: Game, l: HoleState) => l.hold && canHold(g)
 
 const ZERO: Record<Part, number> = { tether: 0, lens: 0, disc: 0, jet: 0, clock: 0 }
-const BASE = worth({ dilation: 1, reach: 1.6, tide: 1, spin: 1 }, ZERO, START, 'light')
+const PLAIN: Env = { dilation: 1, reach: 1.6, tide: 1, spin: 1, extra: { lens: 0, disc: 0, jet: 0, clock: 0 } }
+const BASE = worth(PLAIN, ZERO, START, 'light')
 
 /** Spin per second at this moment. */
 export function spinRate(g: Game, l: HoleState): number {
@@ -168,12 +171,12 @@ export function spinRate(g: Game, l: HoleState): number {
 /** A half-full disc gives much less than half. */
 const release = (fill: number) => fill ** 1.6
 /** Hours of spin a flare brings, and how much it lifts output. */
-export const flareHours = (l: HoleState, fill = l.fill) => 2.5 * release(fill) * (1 + 0.004 * l.level.disc)
-export const flareLift = (k: number) => 1 + 0.6 * k
+export const flareHours = (g: Game, l: HoleState, fill = l.fill) => own(g, 'h.flare') * 2.5 * release(fill) * (1 + 0.004 * l.level.disc)
+export const flareLift = (g: Game, k: number) => 1 + 0.6 * k * own(g, 'h.flare')
 
 export function flare(g: Game, l: HoleState, weak = 1): number {
   if (l.fill < 0.05) return 0
-  const got = spinRate(g, l) * flareHours(l) * 3600 * weak
+  const got = spinRate(g, l) * flareHours(g, l) * 3600 * weak
   l.spin = Math.min(1e60, l.spin + got)
   l.flare = { k: release(l.fill) * weak, left: BURN }
   l.fill = 0
@@ -203,7 +206,7 @@ export function preview(g: Game, l: HoleState, p: Part) {
 
 export const holeEngine: Engine<HoleState> = {
   init: () => ({
-    spin: 0, level: { ...ZERO }, r: START, strain: look({ dilation: 1, reach: 1.6, tide: 1, spin: 1 }, ZERO, START).strain,
+    spin: 0, level: { ...ZERO }, r: START, strain: look(PLAIN, ZERO, START).strain,
     hold: true, aim: 'light', fill: 0, loose: false, flare: { k: 0, left: 0 },
   }),
   tick(g, l, dt) {
@@ -232,7 +235,7 @@ export const holeEngine: Engine<HoleState> = {
     }
   },
   output(g, l) {
-    const lift = l.flare.left > 0 ? flareLift(l.flare.k) : 1
+    const lift = l.flare.left > 0 ? flareLift(g, l.flare.k) : 1
     return (look(env(g), l.level, l.r).out * kept(l.strain) * lift) / BASE
   },
   bot(g, l) {

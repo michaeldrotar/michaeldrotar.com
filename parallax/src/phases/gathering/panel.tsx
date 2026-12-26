@@ -3,7 +3,7 @@ import { mult, num, pct, time } from '../../core/format'
 import { rgbCss } from '../../gfx/gfx'
 import { app, redraw, useLive } from '../../ui/app'
 import { Button, Section, Slider } from '../../ui/kit'
-import { autoKinds, BATCH, buy, collapse, drive, fall, gain, gatheringEngine, heat, HERD, KINDS, kinds, pace, pack, power, price, quote, STEP, type GatheringState } from './engine'
+import { autoKinds, BATCH, buy, collapse, drive, fall, gain, gatheringEngine, heat, herding, KINDS, kinds, pace, pack, power, price, quote, step as stepUp, type GatheringState } from './engine'
 import './panel.css'
 
 const AMOUNTS = [1, 10, 1000] as const
@@ -78,10 +78,10 @@ export function GatheringPanel() {
                   <span class="gathering-name">
                     <b>{kind.name}</b>
                     <span>{num(l.own[i], sci)}</span>
-                    {herded && <em>×{HERD}</em>}
+                    {herded && <em>{mult(herding(g))}</em>}
                   </span>
                   <span class="gathering-makes">{num(makes, sci)} {i ? KINDS[i - 1].name.toLowerCase() : 'dust'}/s</span>
-                  <span class="gathering-pips" title={`${BATCH - step} more and each makes ×${STEP}`}>
+                  <span class="gathering-pips" title={`${BATCH - step} more and each makes ${mult(stepUp(g))}`}>
                     <i style={{ width: `${(100 * step) / BATCH}%` }} />
                   </span>
                 </button>
@@ -95,7 +95,7 @@ export function GatheringPanel() {
             )
           })}
         </div>
-        <p class="note">Buy {BATCH} of a kind to multiply its speed by {STEP}. Tap a kind for a ×{HERD} boost. Grains make dust. Pebbles make grains, and so on.</p>
+        <p class="note">Buy {BATCH} of a kind to make it {mult(stepUp(g))} as fast. Tap a kind for a {mult(herding(g))} boost. Grains make dust. Pebbles make grains, and so on.</p>
       </Section>
 
       <Section title="Spin" aside={turning ? 'shifting gradually' : 'steady'}>
@@ -104,8 +104,8 @@ export function GatheringPanel() {
           <i style={{ left: `calc(8px + (100% - 16px) * ${l.spin})` }} />
         </div>
         <div class="gathering-ends">
-          <span><b>Fall fast</b>every kind {mult(fall(l.spin))}{turning && ` → ${mult(fall(l.want))}`}</span>
-          <span><b>Pack tight</b>density gained {mult(pack(l.spin))}{turning && ` → ${mult(pack(l.want))}`}</span>
+          <span><b>Fall fast</b>every kind {mult(fall(g, l.spin))}{turning && ` → ${mult(fall(g, l.want))}`}</span>
+          <span><b>Pack tight</b>density gained {mult(pack(g, l.spin))}{turning && ` → ${mult(pack(g, l.want))}`}</span>
         </div>
       </Section>
 

@@ -1,6 +1,6 @@
 import type { Game } from '../../core/game'
 import type { Engine } from '../../core/types'
-import type { FlagName } from '../../data/stats'
+import type { FlagName, StatName } from '../../data/stats'
 
 /**
  * The Reactor: a ring of modules holding a swarm of balls. Energy grows with
@@ -39,7 +39,9 @@ const EDGE = 2.5
 export const slots = (g: Game) => Math.min(16, Math.floor(g.stat('r.slots')))
 export const known = (g: Game) => MOD_IDS.filter((m) => !MODS[m].flag || g.has(MODS[m].flag!))
 export const across = (i: number, n: number) => (i + Math.floor(n / 2)) % n
-export const levelCost = (l: ReactorState, m: Mod) => FIRST_COST[m] * 1.42 ** (l.level[m] ?? 0)
+export const levelCost = (g: Game, l: ReactorState, m: Mod) => FIRST_COST[m] * 1.42 ** (l.level[m] ?? 0) * g.stat('r.cost')
+/** Stars that strengthen one kind of module. */
+const STARS: Partial<Record<Mod, StatName>> = { accel: 'r.accel', splitter: 'r.split', collector: 'r.collect', damper: 'r.damp', capacitor: 'r.back', resonator: 'r.echo' }
 /** How strong a kind of module is at a level. */
 export const power = (level = 0) => 1.05 ** Math.min(level, 200)
 
@@ -57,7 +59,7 @@ export interface Ring {
 /** What the modules add up to, whatever the drive. */
 export function survey(g: Game, l: ReactorState): Ring {
   const n = slots(g)
-  const lv = (m: Mod) => power(l.level[m])
+  const lv = (m: Mod) => power(l.level[m]) * (STARS[m] ? g.stat(STARS[m]) : 1)
   const echoes = l.ring.slice(0, n).filter((m) => m === 'resonator').length
   const kind: (Mod | null)[] = []
   const amt: number[] = []
@@ -78,7 +80,7 @@ export function survey(g: Game, l: ReactorState): Ring {
     return (kind[a] === m ? amt[a] : 0) + (kind[b] === m ? amt[b] : 0)
   }
   const count = (i: number, m: Mod) => +(kind[(i + n - 1) % n] === m) + +(kind[(i + 1) % n] === m)
-  const collect = 0.7 * g.stat('r.collect')
+  const match = g.stat('r.across')
   const r: Ring = { balls: 0, speed: 1, hold: 0.6, back: 0, worth: [] }
   let split = 1
   for (let i = 0; i < n; i++) {
@@ -87,7 +89,7 @@ export function survey(g: Game, l: ReactorState): Ring {
     if (m === 'accel') r.speed += (0.6 * amt[i]) / (1 + 0.5 * count(i, 'accel'))
     if (m === 'splitter') split += 0.7 * amt[i]
     if (m === 'capacitor') r.back += 0.9 * amt[i]
-    r.worth.push((m ? WORTH[m] : 0.3) * (1 + collect * beside(i, 'collector')))
+    r.worth.push((m ? WORTH[m] : 0.3) * (1 + 0.7 * beside(i, 'collector')) * (m && kind[across(i, n)] === m ? match : 1))
   }
   // Each further capacitor finds less left to catch.
   r.back = (3 * r.back) / (3 + r.back)
@@ -105,7 +107,7 @@ export const contained = (r: Ring, drive: number) => 1 / (1 + (load(r) * drive *
 export function yieldAt(r: Ring, drive: number): number {
   const f = contained(r, drive)
   const worth = r.worth.reduce((a, b) => a + b, 0)
-  return 0.08 * r.balls * (r.speed * drive) ** 2 * worth * f * (1 + r.back * (1 - f))
+  return (0.08 * r.balls * (r.speed * drive) ** 2 * worth * f * (1 + r.back * (1 - f))) ** 0.6
 }
 
 /** The best drive for a ring. The best pressure depends only on `back`, so this is cheap. */
@@ -146,8 +148,8 @@ export function ifSwapped(g: Game, l: ReactorState, i: number, j: number): numbe
 }
 export const ifLevelled = (g: Game, l: ReactorState, m: Mod) => potential(g, { ...l, level: { ...l.level, [m]: (l.level[m] ?? 0) + 1 } }) / potential(g, l)
 
-export function levelUp(l: ReactorState, m: Mod): boolean {
-  const c = levelCost(l, m)
+export function levelUp(g: Game, l: ReactorState, m: Mod): boolean {
+  const c = levelCost(g, l, m)
   if (l.flux < c) return false
   l.flux -= c
   l.level[m] = (l.level[m] ?? 0) + 1
@@ -170,8 +172,8 @@ export const reactorEngine: Engine<ReactorState> = {
     const opts = known(g)
     for (let k = 0; k < 40; k++) {
       let m = opts[0]
-      for (const x of opts) if (levelCost(l, x) < levelCost(l, m)) m = x
-      if (!levelUp(l, m)) break
+      for (const x of opts) if (levelCost(g, l, x) < levelCost(g, l, m)) m = x
+      if (!levelUp(g, l, m)) break
     }
     let best = potential(g, l)
     for (let i = 0; i < slots(g); i++)

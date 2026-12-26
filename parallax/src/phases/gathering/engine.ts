@@ -52,8 +52,8 @@ export interface GatheringState {
 
 /** Every `BATCH` bought makes that kind work `STEP` times as fast. */
 export const BATCH = 10
-export const STEP = 1.7
-export const HERD = 3
+const STEP = 1.7
+const HERD = 3
 /** What automatic buying may spend at once, so that dust can still be saved. */
 const SHARE = 0.15
 /** Seconds a cloud needs to settle, and to turn. */
@@ -65,8 +65,11 @@ const MOST = 1e55
 export const kinds = (g: Game) => Math.max(1, Math.min(KINDS.length, Math.floor(g.stat('a.tiers'))))
 export const autoKinds = (g: Game) => Math.min(kinds(g), Math.floor(g.stat('a.auto')))
 /** What spin does: everything falls faster at one end, a collapse leaves more at the other. */
-export const fall = (spin: number) => 1 + 3 * (1 - spin)
-export const pack = (spin: number) => 1 + 1.6 * spin
+export const fall = (g: Game, spin: number) => 1 + 3 * (1 - spin) * g.stat('a.fall')
+export const pack = (g: Game, spin: number) => 1 + 1.6 * spin * g.stat('a.pack')
+/** How much faster each ten bought makes a kind, and how much the chosen kind gains. */
+export const step = (g: Game) => 1 + (STEP - 1) * g.stat('a.step')
+export const herding = (g: Game) => HERD * g.stat('a.herd')
 /** Density makes every kind work faster. */
 export const drive = (density: number) => (1 + density) ** 0.12
 
@@ -96,11 +99,11 @@ export function power(g: Game, l: GatheringState, i: number, herd = l.herd): num
   const tier = g.stat('a.tier')
   return (
     KINDS[i].rate *
-    STEP ** Math.floor(l.bought[i] / BATCH) *
-    (i ? tier ** 0.3 : tier * g.stat('local')) *
-    fall(l.spin) *
+    step(g) ** Math.floor(l.bought[i] / BATCH) *
+    tier * (i ? 1 : g.stat('local')) *
+    fall(g, l.spin) *
     drive(l.density) *
-    (herd === i ? HERD : 1)
+    (herd === i ? herding(g) : 1)
   )
 }
 
@@ -108,22 +111,22 @@ export function power(g: Game, l: GatheringState, i: number, herd = l.herd): num
 export function gain(g: Game, l: GatheringState): number {
   const depth = Math.max(0, Math.log10(1 + l.got) - 5) / 4
   // A young cloud has not settled: most of it would blow away again.
-  return g.stat('a.density') * pack(l.spin) * depth ** 3 * (l.age / (l.age + SETTLE))
+  return g.stat('a.density') * pack(g, l.spin) * depth ** 5 * (l.age / (l.age + SETTLE * g.stat('a.settle')))
 }
 /** Density per second so far, if it collapsed now. Rises, then falls: the top is the moment. */
 export const pace = (g: Game, l: GatheringState) => (l.age > 0 ? gain(g, l) / l.age : 0)
 
 export function heat(g: Game, density: number, peak: number): number {
-  return g.stat('a.core') * (1 + density / 300) ** 0.85 * (1 + Math.log10(1 + peak) / 20)
+  return g.stat('a.core') * (1 + density / 300) ** 0.85 * (1 + (Math.log10(1 + peak) / 20) * g.stat('a.peak'))
 }
 
 function clear(g: Game | null, l: GatheringState) {
-  // One of every kind stays behind, so that the next cloud can start.
+  // A little of every kind stays behind, so that the next cloud can start.
   const n = g ? kinds(g) : 3
   l.dust = l.got = l.age = l.best = 0
   l.trail = []
   l.every = 240
-  l.own = KINDS.map((_, i) => (i < n ? 1 : 0))
+  l.own = KINDS.map((_, i) => (i < n ? Math.floor(g ? g.stat('a.seed') : 1) : 0))
   l.bought = KINDS.map(() => 0)
 }
 

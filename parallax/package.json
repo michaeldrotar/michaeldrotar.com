@@ -10,6 +10,7 @@
     "test": "vitest run",
     "sky": "tsx scripts/sky.ts",
     "balance": "tsx scripts/balance.ts",
+    "choices": "tsx scripts/choices.ts",
     "pacing": "tsx scripts/pacing.ts",
     "media": "tsx scripts/media.ts",
     "engine": "tsx scripts/engine.ts"

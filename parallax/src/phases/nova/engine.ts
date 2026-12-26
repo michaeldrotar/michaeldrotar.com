@@ -151,13 +151,13 @@ const inBloom = (l: NovaState) => l.neb.reduce((n, x) => n + (x.lv > 0 ? 1 : 0),
 
 const FIT = [0.2, 0.28, 0.4, 0.56, 0.76, 1, 1.45]
 /** Growth a wave brings when `hit` of its six parts are right. */
-export function growth(l: NovaState, to: number, mix: Mix, len: number, hit: number): number {
+export function growth(g: Game, l: NovaState, to: number, mix: Mix, len: number, hit: number): number {
   const h = LENGTHS[len].hours
   // Long waves lose strength on the way, unless they carry the right things.
   let v = FIT[hit] * h ** (0.8 + 0.28 * (hit / PARTS) ** 2)
-  if (len === 0) v *= 1 + 0.2 * bloomOf(l, 1)
-  if (len === 2) v *= 1 + 0.1 * bloomOf(l, 10)
-  if (hit === PARTS) v *= 1 + 0.12 * bloomOf(l, 6)
+  if (len === 0) v *= (1 + 0.2 * bloomOf(l, 1)) * g.stat('n.short')
+  if (len === 2) v *= (1 + 0.1 * bloomOf(l, 10)) * g.stat('n.long')
+  if (hit === PARTS) v *= (1 + 0.12 * bloomOf(l, 6)) * g.stat('n.match')
   if (mix.filter((x) => x > 0).length >= 3) v *= 1 + 0.1 * bloomOf(l, 9)
   return (v * wind(l)) / 1.09 ** to
 }
@@ -174,29 +174,29 @@ export const speed = (g: Game, l: NovaState) => g.stat('n.speed') * (1 + 0.05 * 
 export const waveTime = (g: Game, l: NovaState, len: number) => (LENGTHS[len].hours * 3600) / speed(g, l)
 export const waveCost = (l: NovaState, to: number, len: number) =>
   K.wave * LENGTHS[len].hours ** 0.85 * K.waveUp ** (l.neb[to]?.lv ?? 0) * 0.92 ** bloomOf(l, 4)
-export const feedCost = (l: NovaState, i: number) => K.feed * K.far ** i * K.feedUp ** (l.neb[i]?.fed ?? 0) * 0.94 ** bloomOf(l, 5)
+export const feedCost = (g: Game, l: NovaState, i: number) => K.feed * K.far ** i * K.feedUp ** (l.neb[i]?.fed ?? 0) * 0.94 ** bloomOf(l, 5) * g.stat('n.feed')
 
 /** Light of one nebula, before what the stars add. */
-export function light(l: NovaState, i: number, lv = l.neb[i].lv, fed = l.neb[i].fed): number {
+export function light(g: Game, l: NovaState, i: number, lv = l.neb[i].lv, fed = l.neb[i].fed): number {
   if (lv <= 0) return 0
   const n = inBloom(l)
   let v = K.light * K.far ** i * lv * K.level ** lv * K.fed ** fed
   if (i === 2 || i === 4) v *= 1 + 0.2 * bloomOf(l, 3)
   if (i === 11) v *= 1 + 0.05 * bloomOf(l, 11) * n
-  return v * (1 + 0.01 * bloomOf(l, 7) * n)
+  return v * (1 + (0.01 * bloomOf(l, 7) + g.stat('n.bloom')) * n)
 }
-export function total(l: NovaState): number {
+export function total(g: Game, l: NovaState): number {
   let v = 1
-  for (let i = 0; i < l.neb.length; i++) v += light(l, i)
+  for (let i = 0; i < l.neb.length; i++) v += light(g, l, i)
   return v
 }
 /** Output multiplier if nebula `i` had this level and this much feeding. */
-export const gainFrom = (l: NovaState, i: number, lv: number, fed: number) => {
-  const t = total(l)
-  return ((t + light(l, i, lv, fed) - light(l, i)) / t) ** K.out
+export const gainFrom = (g: Game, l: NovaState, i: number, lv: number, fed: number) => {
+  const t = total(g, l)
+  return ((t + light(g, l, i, lv, fed) - light(g, l, i)) / t) ** K.out
 }
 
-const rate = (g: Game, l: NovaState) => K.flow * total(l) ** K.flowPow * (1 + 0.15 * bloomOf(l, 2)) * g.stat('local')
+const rate = (g: Game, l: NovaState) => K.flow * total(g, l) ** K.flowPow * (1 + 0.15 * bloomOf(l, 2)) * g.stat('local')
 
 function grow(l: NovaState, i: number, xp: number) {
   const n = l.neb[i]
@@ -212,7 +212,7 @@ function land(g: Game, l: NovaState, w: Wave) {
   const n = l.neb[w.to]
   const hit = right(w.mix, taste(g, l, w.to))
   w.hit = n.hit = hit
-  w.got = growth(l, w.to, w.mix, w.len, hit)
+  w.got = growth(g, l, w.to, w.mix, w.len, hit)
   n.pool = n.pool.filter((m) => right(MIXES[m], w.mix) === hit)
   if (!n.tried.some((t) => t.hit === hit && right(t.mix, w.mix) === PARTS)) n.tried = [...n.tried, { mix: w.mix, hit }].slice(-8)
   l.landed++
@@ -220,7 +220,7 @@ function land(g: Game, l: NovaState, w: Wave) {
   const echo = bloomOf(l, 8) * 0.06
   if (echo) {
     let low = 0
-    for (let i = 1; i < l.neb.length; i++) if (light(l, i) < light(l, low)) low = i
+    for (let i = 1; i < l.neb.length; i++) if (light(g, l, i) < light(g, l, low)) low = i
     grow(l, low, w.got * echo)
   }
 }
@@ -245,12 +245,12 @@ export function recall(g: Game, l: NovaState, w: Wave) {
   const k = Math.min(1, w.t / w.dur)
   l.waves = l.waves.filter((x) => x !== w)
   l.ejecta += waveCost(l, w.to, w.len) * (1 - k)
-  grow(l, w.to, growth(l, w.to, w.mix, w.len, right(w.mix, taste(g, l, w.to))) * k)
+  grow(l, w.to, growth(g, l, w.to, w.mix, w.len, right(w.mix, taste(g, l, w.to))) * k)
 }
 /** A nebula can only be fed as often as waves have made room for: once a level. */
 export const hungry = (n: Nebula) => n.fed < n.lv
-export function feed(l: NovaState, i: number): boolean {
-  const c = feedCost(l, i)
+export function feed(g: Game, l: NovaState, i: number): boolean {
+  const c = feedCost(g, l, i)
   if (!l.neb[i] || !hungry(l.neb[i]) || l.ejecta < c) return false
   l.ejecta -= c
   l.neb[i].fed++
@@ -258,7 +258,7 @@ export function feed(l: NovaState, i: number): boolean {
 }
 
 /** Growth to expect from what is known: the same twice once the mix has been tried or worked out. */
-export function forecast(l: NovaState, to: number, mix: Mix, len: number) {
+export function forecast(g: Game, l: NovaState, to: number, mix: Mix, len: number) {
   let lo = PARTS
   let hi = 0
   for (const m of l.neb[to].pool) {
@@ -266,11 +266,11 @@ export function forecast(l: NovaState, to: number, mix: Mix, len: number) {
     lo = Math.min(lo, r)
     hi = Math.max(hi, r)
   }
-  const lv = (hit: number) => levelAfter(l.neb[to], growth(l, to, mix, len, hit))
+  const lv = (hit: number) => levelAfter(l.neb[to], growth(g, l, to, mix, len, hit))
   const a = lv(lo)
   const b = lv(hi)
   const fed = l.neb[to].fed
-  return { lo, hi, from: a, to: b, gainLo: gainFrom(l, to, a.lv, fed), gainHi: gainFrom(l, to, b.lv, fed) }
+  return { lo, hi, from: a, to: b, gainLo: gainFrom(g, l, to, a.lv, fed), gainHi: gainFrom(g, l, to, b.lv, fed) }
 }
 
 export const novaEngine: Engine<NovaState> = {
@@ -299,7 +299,7 @@ export const novaEngine: Engine<NovaState> = {
       }
     }
   },
-  output: (g, l) => total(l) ** K.out * g.stat('n.yield'),
+  output: (g, l) => total(g, l) ** K.out * g.stat('n.yield'),
   bot(g, l) {
     if (!l.neb.length) return
     const rare = l.since > 18000
@@ -316,8 +316,8 @@ export const novaEngine: Engine<NovaState> = {
         const len = n.pool.length === 1 ? 2 : rare ? 2 : n.pool.length < 6 ? 1 : 0
         if (!canSend(g, l, i, len)) continue
         const hit = n.pool.length === 1 ? PARTS : 3.5
-        const to = levelAfter(n, growth(l, i, mix, len, Math.floor(hit)))
-        const v = (gainFrom(l, i, to.lv + to.xp / need(to.lv), hungry(n) ? n.fed : n.fed + to.lv - n.lv + to.xp / need(to.lv)) - 1) / LENGTHS[len].hours + (n.pool.length > 1 ? 0.02 : 0)
+        const to = levelAfter(n, growth(g, l, i, mix, len, Math.floor(hit)))
+        const v = (gainFrom(g, l, i, to.lv + to.xp / need(to.lv), hungry(n) ? n.fed : n.fed + to.lv - n.lv + to.xp / need(to.lv)) - 1) / LENGTHS[len].hours + (n.pool.length > 1 ? 0.02 : 0)
         if (v > best) {
           best = v
           pick = [i, mix, len]
@@ -330,13 +330,13 @@ export const novaEngine: Engine<NovaState> = {
       let best = 0
       let at = -1
       for (let i = 0; i < l.neb.length; i++) {
-        const v = hungry(l.neb[i]) ? (gainFrom(l, i, l.neb[i].lv, l.neb[i].fed + 1) - 1) / feedCost(l, i) : 0
+        const v = hungry(l.neb[i]) ? (gainFrom(g, l, i, l.neb[i].lv, l.neb[i].fed + 1) - 1) / feedCost(g, l, i) : 0
         if (v > best) {
           best = v
           at = i
         }
       }
-      if (at < 0 || !feed(l, at)) break
+      if (at < 0 || !feed(g, l, at)) break
     }
   },
   material: { name: 'Ejecta', amount: (l) => l.ejecta, rate },

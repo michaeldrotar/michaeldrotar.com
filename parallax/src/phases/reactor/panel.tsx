@@ -140,7 +140,7 @@ export function ReactorPanel() {
           {have.map((m) => {
             const lv = l.level[m] ?? 0
             const used = l.ring.slice(0, n).includes(m)
-            const cost = levelCost(l, m)
+            const cost = levelCost(g, l, m)
             return (
               <div key={m} class={`reactor-level ${used ? '' : 'idle'}`} style={{ '--c': rgbCss(MODS[m].color) }}>
                 <svg viewBox="-14 -14 28 28" aria-hidden="true"><Glyph m={m} /></svg>
@@ -148,7 +148,7 @@ export function ReactorPanel() {
                   <span>{MODS[m].name} <small>level {lv}</small></span>
                   <small>{mult(power(lv))} {MODS[m].level}</small>
                 </div>
-                <Button repeat disabled={l.flux < cost} label={`Strengthen ${MODS[m].name}`} onClick={() => levelUp(l, m) && changed(lv % 8)}>
+                <Button repeat disabled={l.flux < cost} label={`Strengthen ${MODS[m].name}`} onClick={() => levelUp(g, l, m) && changed(lv % 8)}>
                   <span class="price">{num(cost)}</span>
                   <small>{used ? <span class="good">{mult3(ifLevelled(g, l, m))}</span> : 'not in use'}</small>
                 </Button>
