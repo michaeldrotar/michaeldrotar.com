@@ -4,7 +4,8 @@
  *   npm run pacing -- lives   how long later lives take
  *   npm run pacing -- opening the half hour at the paddle, before it plays itself
  * Each looks in a few times a day, buys the cheapest star in reach, tends the
- * engine, takes comets, and plays by hand for a while at some level of skill.
+ * engine, takes comets, plays by hand for a while at some level of skill, and
+ * runs the time saved while away from one star to the next.
  */
 import { pathToFileURL } from 'node:url'
 import { DARK_STARS } from '../src/data/constellations'
@@ -34,6 +35,25 @@ export function live(g: Game, p: Player, limit = 700, care = 1) {
   let lastBuy = clock
   g.on((e) => e.type === 'phase' && (began[e.to] = (clock - start) / 864e5))
   const gap = 864e5 / p.visits
+  const tend = () => {
+    if (care) dreamBot(g, care)
+    const x = g.engine()!
+    for (let i = 0; i < 3; i++) x.e.bot(g, x.l)
+    g.touch()
+    let any = true
+    while (any) {
+      any = false
+      if (g.openGate()) { any = true; lastBuy = clock }
+      const next = g.affordable().sort((a, b) => g.cost(a) - g.cost(b))[0]
+      if (next && g.buy(next)) {
+        bought++
+        wait[g.s.phase] = Math.max(wait[g.s.phase] ?? 0, (clock - lastBuy) / 864e5)
+        lastBuy = clock
+        any = true
+      }
+      if (g.s.phase === 10) for (const id of g.edible()) if (g.swallow(id)) { any = true; lastBuy = clock; break }
+    }
+  }
   while ((clock - start) / 864e5 < limit) {
     clock += gap
     g.away(clock)
@@ -49,23 +69,11 @@ export function live(g: Game, p: Player, limit = 700, care = 1) {
           g.reward(pay / n)
         }
       }
-      if (care) dreamBot(g, care)
-      const x = g.engine()!
-      for (let i = 0; i < 3; i++) x.e.bot(g, x.l)
-      g.touch()
-      let any = true
-      while (any) {
-        any = false
-        if (g.openGate()) { any = true; lastBuy = clock }
-        const next = g.affordable().sort((a, b) => g.cost(a) - g.cost(b))[0]
-        if (next && g.buy(next)) {
-          bought++
-          wait[g.s.phase] = Math.max(wait[g.s.phase] ?? 0, (clock - lastBuy) / 864e5)
-          lastBuy = clock
-          any = true
-        }
-        if (g.s.phase === 10) for (const id of g.edible()) if (g.swallow(id)) { any = true; lastBuy = clock; break }
-      }
+      tend()
+    }
+    while (g.s.saved > 0) {
+      g.spend(Math.min(g.s.saved, 43200))
+      tend()
     }
     g.checkFirsts()
     if (g.canFall) break

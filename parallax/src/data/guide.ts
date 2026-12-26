@@ -25,7 +25,7 @@ export const GUIDE: Record<PhaseId, GuideDef> = {
   4: {
     play: 'The paddles play on their own. Hold to pull balls through sparks for extra energy. Pulling costs nothing. Catch several in a row for more.',
     keys: 'Aim with the arrow keys or WASD. Hold Space to pull.',
-    build: 'When a ball hits either paddle, it plays the next beat and earns what it’s worth, even while you’re away. Some beats help the ones that follow. Spend tempo to strengthen beats.',
+    build: 'When a ball hits either paddle, it plays the next beat and earns what it’s worth. Some beats help the ones that follow. Spend tempo to strengthen beats.',
     aim: 'Fill the ring. Try Quicken near the start.',
   },
   5: {

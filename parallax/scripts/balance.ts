@@ -158,7 +158,10 @@ LIVES.forEach((life, index) => {
       ;(g as any).advance(real * g.pace())
       g.playRate = 0
       g.reward(real * PLAY)
-      if (g.s.dark.includes('hours')) g.s.hours += (real / HOUR) * 0.34 * g.stat('hours') * 0.9
+      if (g.s.dark.includes('hours')) {
+        g.s.saved += real * 0.34 * g.stat('hours') * 0.9
+        while (g.s.saved) g.spend(g.s.saved)
+      }
       if (Math.floor(clock / 28800) !== visit) {
         visit = Math.floor(clock / 28800)
         while (g.s.comet.n > 0) g.takeComet('leap')

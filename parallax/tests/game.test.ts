@@ -15,6 +15,12 @@ function at(phase: PhaseId, f = 0.5) {
   g.now = () => clock
   return { g, wait: (ms: number) => g.away((clock += ms)), set: (ms: number) => (clock = ms) }
 }
+/** Spend all the saved time without buying anything. Returns the energy it made. */
+function spendAll(g: Game) {
+  const e = g.s.energy
+  while (g.s.saved > 0) g.spend(g.s.saved)
+  return g.s.energy - e
+}
 const finish = (g: Game, con: string) => {
   CONSTELLATIONS.find((c) => c.id === con)!.fx.forEach((_, i) => (g.s.stars[`${con}.${i}`] = 1))
   g.touch()
@@ -68,14 +74,59 @@ describe('the sky', () => {
 })
 
 describe('time', () => {
-  it('earns while away, and more the longer it is', () => {
+  it('saves all time away, and earns as much from it as staying would have', () => {
     for (let p = 4 as PhaseId; p <= 10; p++) {
-      const a = at(p).wait(HOUR).energy
-      const b = at(p).wait(8 * HOUR).energy
-      expect(a, `phase ${p}`).toBeGreaterThan(0)
-      expect(b, `phase ${p}`).toBeGreaterThan(a * 6)
-      expect(Number.isFinite(b)).toBe(true)
+      const { g, wait } = at(p)
+      const e = g.s.energy
+      wait(24 * HOUR)
+      expect(g.s.energy, `phase ${p}`).toBe(e)
+      expect(g.s.saved, `phase ${p}`).toBe(24 * 3600)
+      const here = at(p).g
+      for (let i = 0; i < 24 * 30; i++) here.tick(120)
+      const got = spendAll(g)
+      expect(got / (here.s.energy - e), `phase ${p}`).toBeGreaterThan(0.8)
+      expect(got / (here.s.energy - e), `phase ${p}`).toBeLessThan(1.25)
     }
+  })
+
+  it('stops spending saved time when a new star is within reach, and keeps the rest', () => {
+    const { g, wait } = at(5)
+    g.s.energy = 0
+    wait(30 * 24 * HOUR)
+    const before = g.s.saved
+    expect(g.affordable()).toEqual([])
+    expect(g.spend(before)).toBe(true)
+    expect(g.affordable().length).toBeGreaterThan(0)
+    expect(g.s.saved).toBeGreaterThan(0)
+    expect(g.s.saved).toBeLessThan(before)
+  })
+
+  it('makes more of a week when stars are lit along the way', () => {
+    const total = (stops: boolean) => {
+      const { g, wait } = at(5)
+      wait(7 * 24 * HOUR)
+      while (g.s.saved > 0) {
+        g.spend(g.s.saved)
+        while (stops && g.affordable().some((id) => g.buy(id)));
+      }
+      return g.s.total
+    }
+    expect(total(true)).toBeGreaterThan(total(false) * 1.2)
+  })
+
+  it('lets a moment away simply pass', () => {
+    const { g, wait } = at(5)
+    expect(wait(60e3).energy).toBeGreaterThan(0)
+    expect(g.s.saved).toBe(0)
+  })
+
+  it('does not stretch a gift over saved time', () => {
+    const plain = at(5)
+    plain.wait(HOUR)
+    const gifted = at(5)
+    gifted.wait(HOUR)
+    gifted.g.s.gifts = [{ id: 'rush', until: 2 * HOUR }]
+    expect(spendAll(gifted.g)).toBeCloseTo(spendAll(plain.g))
   })
 
   it('never earns when the clock goes backwards', () => {
@@ -100,7 +151,8 @@ describe('time', () => {
 
   it('makes an hour of good play worth about a day', () => {
     const idle = at(5)
-    const day = idle.wait(24 * HOUR).energy
+    idle.wait(24 * HOUR)
+    const day = spendAll(idle.g)
     const { g } = at(5)
     const e = g.s.energy
     for (let i = 0; i < 3600; i += 10) {
@@ -189,6 +241,7 @@ describe('later lives', () => {
     g.s.crossed = true
     g.touch()
     wait(24 * HOUR)
+    spendAll(g)
     expect(g.s.shadow).toBeGreaterThan(10)
     g.s.crossed = false
     g.touch()
@@ -214,12 +267,14 @@ describe('later lives', () => {
     expect(g.tie(a, locked)).toBe(false)
   })
 
-  it('saves hours while away and gives them back', () => {
+  it('saves more time than passed once lost hours are found', () => {
     wait(12 * HOUR)
-    const saved = g.s.hours
-    expect(saved).toBeGreaterThan(3)
-    expect(g.spendHours(saved + 5)).toBeGreaterThan(0)
-    expect(g.s.hours).toBe(0)
+    expect(g.s.saved).toBeGreaterThan(15 * 3600)
+  })
+
+  it('turns the lost hours of older saves into saved time', () => {
+    const { saved, ...old } = g.s
+    expect(decode(encode({ ...old, hours: 5 } as any)).saved).toBe(5 * 3600)
   })
 
   it('lets a tide be held once, then rest', () => {
@@ -275,6 +330,7 @@ describe('later lives', () => {
   it('stays finite with everything in use', () => {
     dreamBot(g, 1)
     wait(30 * 24 * HOUR)
+    spendAll(g)
     for (const n of [g.rate(), g.pace(), g.s.energy, g.s.total]) expect(Number.isFinite(n)).toBe(true)
   })
 })

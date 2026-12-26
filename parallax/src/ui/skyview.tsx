@@ -12,6 +12,7 @@ import { app, redraw, show, useLive, wide, zoom } from './app'
 import { toast } from './director'
 import * as I from './icons'
 import { Button } from './kit'
+import { SavedTime } from './saved'
 import { SkyMap, type Pick } from './sky'
 
 let map: SkyMap | null = null
@@ -46,6 +47,11 @@ function able(p: Pick): boolean {
   if (p.kind === 'dark') return g.darkOpen(p.id) && g.s.echoes >= DARK_STARS.find((d) => d.id === p.id)!.cost
   const gate = g.gate()
   return !!gate?.ready && g.s.energy >= gate.cost
+}
+/** Select something within reach, so that one more press lights it. */
+export function pointNext() {
+  ui.haul = null
+  skyMap().next()
 }
 function takeAll() {
   ui.haul = lightAll(app.game)
@@ -166,6 +172,7 @@ export function SkyView() {
         {wantsNext && (near || !next ? <Button onClick={() => m.next()} disabled={!near}>{near ? <>Next · {near} ready <kbd>N</kbd></> : 'All lit here'}</Button> : (
           <Button onClick={() => m.select(next, true)}>Next · {next.kind === 'gate' ? g.gate()!.name : SKY[next.con].stars[next.i].name}, {soon(g.wait(next.cost))}</Button>
         ))}
+        <SavedTime />
         {can.length >= 2 && <Button onClick={takeAll} title="Light or brighten stars, cheapest first">Light all I can <kbd>F</kbd></Button>}
       </div>
     </div>
@@ -312,7 +319,7 @@ function Card({ pick, act, close, tie }: { pick: Pick; act: () => void; close: (
         <CardHead title={d.name} sub="Dark star" close={close} />
         <p>{d.text}</p>
         <p class="note">Reveals {CON[d.con].fx.length} stars hidden in your first life.</p>
-        {own ? <p class="good">Lit for good.{d.id !== 'memory' ? ' Tap the moon to use it.' : ''}</p> : (
+        {own ? <p class="good">Lit for good.{!['memory', 'hours'].includes(d.id) ? ' Tap the moon to use it.' : ''}</p> : (
           <>
             <span class="note"><b class={s.echoes >= d.cost ? 'price' : 'bad'}>{d.cost}</b> {d.cost === 1 ? 'echo' : 'echoes'} · you have {s.echoes}</span>
             <Button kind="main" disabled={s.echoes < d.cost} onClick={act}>Remember</Button>

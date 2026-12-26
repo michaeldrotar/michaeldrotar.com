@@ -2,7 +2,7 @@ import '@fontsource-variable/outfit'
 import '@fontsource-variable/fraunces'
 import { render } from 'preact'
 import { Sound } from './audio/sound'
-import { Game, SKY } from './core/game'
+import { BRIEF, Game, SKY } from './core/game'
 import { jump } from './core/jump'
 import { clear, fresh, load, store, unread, useSlot } from './core/save'
 import type { PhaseId } from './core/types'
@@ -11,6 +11,7 @@ import { Host } from './scenes/host'
 import { app, redraw } from './ui/app'
 import { direct, toast } from './ui/director'
 import { press } from './ui/keys'
+import { runSaved } from './ui/saved'
 import { Shell } from './ui/shell'
 import './ui/style.css'
 
@@ -36,7 +37,14 @@ function start() {
   app.sound = sound
   app.host = new Host(game, gfx, sound)
   if (app.dev) (window as any).px = { app, game, host: app.host, redraw, jump, clear, store, sky: (id: string) => SKY[id] }
-  if (saved && !q.has('phase')) app.away = game.away()
+  const back = () => {
+    const a = game.away()
+    // Once it is known how saved time works, only a long absence deserves a greeting.
+    const known = a.saved > 0 && game.s.count.saved
+    if (a.saved) game.s.count.saved = 1
+    if (a.real > (known ? 3600 : BRIEF)) app.away = a
+  }
+  if (saved && !q.has('phase')) back()
 
   direct()
   render(<Shell />, ui)
@@ -87,10 +95,10 @@ function start() {
     last = now
     // A long gap means the tab or the computer slept: treat it as time away. Only the wall clock sees both.
     if (step === null && Math.abs(game.now() - game.s.last) > 30000) {
-      const a = game.away()
-      if (a.real > 300) app.away = a
+      back()
       redraw()
     } else game.tick(Math.min(dt, 30))
+    runSaved(dt)
     if (!lost) app.host.frame(dt)
     since += dt
     if (since > 10) {

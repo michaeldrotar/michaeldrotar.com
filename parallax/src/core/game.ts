@@ -53,7 +53,12 @@ export type GameEvent =
   | { type: 'reborn'; echoes: number }
   | { type: 'change' }
 
-export interface Away { real: number; tau: number; energy: number; material: number; hours: number }
+type Goal = { kind: 'star'; con: string; i: number; cost: number } | { kind: 'gate'; cost: number }
+
+/** Seconds away that simply pass. Anything longer is saved. */
+export const BRIEF = 300
+
+export interface Away { real: number; energy: number; saved: number }
 
 export class Game {
   s: Save
@@ -335,41 +340,57 @@ export class Game {
     return Math.floor(Math.sqrt((this.s.mastery[p] ?? 0) / 4000))
   }
 
-  /** Catch up on time spent away. */
+  /** Time away. From the Loop on, all but a moment of it is saved for the player to spend. */
   away(now = this.now()): Away {
     const s = this.s
     const real = Math.max(0, (now - s.last) / 1000)
-    const out: Away = { real, tau: 0, energy: 0, material: 0, hours: 0 }
+    const out: Away = { real, energy: 0, saved: 0 }
     s.last = now
     if (real < 1) return out
     const e0 = s.energy
-    const x = this.auto ? this.engine() : null
-    const m0 = x?.e.material?.amount(x.l) ?? 0
-    const gifts = s.gifts
-    s.gifts = [] // a gift is for while you are here
-    if (this.auto) {
-      const steps = Math.min(1200, Math.max(1, Math.ceil(real / 20)))
-      const clock = this.now
-      for (let i = 0; i < steps; i++) {
-        const at = now - real * 1000 * (1 - (i + 0.5) / steps)
-        this.now = () => at
-        if (i % 10 === 0) this.touch()
-        const tau = (real / steps) * this.pace()
-        this.advance(tau)
-        out.tau += tau
-      }
-      this.now = clock
-    } else if (s.avg > 0) this.gain(s.avg * (this.remembers ? 1 : 0.25) * Math.min(real, 8 * HOUR))
-    s.gifts = gifts.filter((g) => g.until > now)
-    if (s.dark.includes('hours') && real > 600) {
-      out.hours = Math.min(48, (real / HOUR) * 0.34 * this.stat('hours'))
-      s.hours = Math.min(200, s.hours + out.hours)
-    }
+    if (this.auto && real > BRIEF) {
+      out.saved = real * (s.dark.includes('hours') ? 1 + 0.34 * this.stat('hours') : 1)
+      s.saved += out.saved
+    } else if (this.auto) this.leap(real * this.steady)
+    else if (s.avg > 0) this.gain(s.avg * (this.remembers ? 1 : 0.25) * Math.min(real, 8 * HOUR))
+    s.gifts = s.gifts.filter((g) => g.until > now)
     this.comets(now)
     out.energy = s.energy - e0
-    out.material = x ? (x.e.material?.amount(x.l) ?? 0) - m0 : 0
     this.touch()
     return out
+  }
+
+  /** How fast saved time runs: the middle of the tides and without gifts, so that no moment is a bad one to spend it. */
+  private get steady() {
+    return this.flow * (this.s.dark.includes('tides') ? 1 + (0.5 * this.stat('tide')) / Math.PI : 1)
+  }
+
+  /** The next price that is still out of reach. */
+  private ahead(): number {
+    const e = this.s.energy
+    const eats = this.s.phase === 10 && this.edible().length ? [this.swallowCost()] : []
+    return Math.min(...this.goals().map((g) => g.cost).concat(eats).filter((c) => c > e))
+  }
+
+  /** Saved seconds that would bring the next star within reach, at the present rate. */
+  untilNext(): number {
+    return (this.ahead() - this.s.energy) / Math.max(1e-9, this.rate() * this.steady)
+  }
+
+  /** Spend saved time. Stops early, and returns true, when something new comes within reach. */
+  spend(sec: number): boolean {
+    const s = this.s
+    sec = Math.min(sec, s.saved)
+    if (!this.auto || !(sec > 0)) return false
+    const goal = this.ahead()
+    const n = Math.min(200, Math.ceil(sec / 60))
+    for (let i = 0; i < n && s.energy < goal; i++) {
+      s.saved = Math.max(0, s.saved - sec / n)
+      this.advance((sec / n) * this.steady)
+    }
+    if (s.saved < 1) s.saved = 0
+    this.touch()
+    return s.energy >= goal
   }
 
   // ── Stars ────────────────────────────────────────────────────────────────
@@ -429,21 +450,25 @@ export class Game {
     return Math.max(0, cost - this.s.energy) / Math.max(1e-9, this.rate() * (this.auto ? this.pace() : 1))
   }
 
-  /** The cheapest thing left to work toward. */
-  nearest() {
-    type Goal = { kind: 'star'; con: string; i: number; cost: number } | { kind: 'gate'; cost: number }
-    let best: Goal | null = null
+  /** Everything that energy could buy next, whether or not there is enough yet. */
+  private goals(): Goal[] {
+    const out: Goal[] = []
     for (const c of CONSTELLATIONS) {
       if (this.s.swallowed.includes(c.id) || this.asleep(c.id)) continue
       for (let i = 0; i < c.fx.length; i++) {
         const st = this.starState(c.id, i)
         const cost = this.cost(`${c.id}.${i}`)
-        if ((st === 'open' || st === 'lit') && !this.maxed(`${c.id}.${i}`) && (!best || cost < best.cost)) best = { kind: 'star', con: c.id, i, cost }
+        if ((st === 'open' || st === 'lit') && !this.maxed(`${c.id}.${i}`)) out.push({ kind: 'star', con: c.id, i, cost })
       }
     }
     const gate = this.gate()
-    if (gate?.ready && (!best || gate.cost < best.cost)) best = { kind: 'gate', cost: gate.cost }
-    return best as Goal | null
+    if (gate?.ready) out.push({ kind: 'gate', cost: gate.cost })
+    return out
+  }
+
+  /** The cheapest thing left to work toward. */
+  nearest(): Goal | null {
+    return this.goals().reduce<Goal | null>((a, b) => (a && a.cost <= b.cost ? a : b), null)
   }
 
   buy(id: string): boolean {
@@ -585,7 +610,7 @@ export class Game {
     Object.assign(next, {
       created: s.created, cycle: s.cycle + 1, allTime: s.allTime, log: s.log, firsts: s.firsts, mastery: s.mastery,
       comet: s.comet, count: { ...Object.fromEntries(Object.entries(s.count).filter(([k]) => !k.startsWith('feat.'))), hits: 0, falls: (s.count.falls ?? 0) + 1 },
-      echoes: s.echoes + got, echoTotal: s.echoTotal + got, dark: s.dark, hours: s.hours, bond: s.bond, companion: s.companion,
+      echoes: s.echoes + got, echoTotal: s.echoTotal + got, dark: s.dark, saved: s.saved, bond: s.bond, companion: s.companion,
       keep: s.keep, stars: kept, choice: s.choice, tideHold: s.tideHold, shadow: s.shadow, settings: s.settings,
     } satisfies Partial<Save>)
     this.s = next
@@ -702,16 +727,6 @@ export class Game {
     this.touch()
     this.emit({ type: 'change' })
     return true
-  }
-
-  spendHours(h: number): number {
-    h = Math.min(h, this.s.hours)
-    if (!this.auto || h <= 0) return 0
-    this.s.hours -= h
-    const e0 = this.s.energy
-    this.leap(h * HOUR * this.pace())
-    this.emit({ type: 'change' })
-    return this.s.energy - e0
   }
 
   /** Advance a long stretch in steps small enough for the engines. */

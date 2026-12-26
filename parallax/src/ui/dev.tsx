@@ -21,7 +21,7 @@ export function DevBar() {
         {Object.values(PHASES).map((p) => <option value={p.id}>{p.id}. {p.name}</option>)}
       </select>
       {[0.02, 0.5, 0.95].map((f) => <button onClick={() => to(g.s.phase, f)}>{Math.round(f * 100)}%</button>)}
-      <button onClick={() => { g.auto ? g.leap(3600 * 6) : g.gain(g.s.avg * 3600); redraw() }}>+6h</button>
+      <button onClick={() => { g.auto ? (g.s.saved += 3600 * 6) : g.gain(g.s.avg * 3600); redraw() }}>+6h</button>
       <button onClick={() => { g.gain(g.s.energy * 9 + 100); redraw() }}>×10</button>
     </div>
   )

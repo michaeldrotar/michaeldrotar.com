@@ -28,6 +28,8 @@ export interface Save {
   firsts: string[]
   mastery: Partial<Record<PhaseId, number>>
   comet: { n: number; next: number; seen: number }
+  /** Seconds away that are still to be spent. */
+  saved: number
   gifts: { id: string; until: number }[]
   /** Fraction off the next star, from a comet. */
   discount: number
@@ -44,7 +46,6 @@ export interface Save {
   reflected: string[]
   tideHold: { level: number; until: number; ready: number }
   ascendant: string[]
-  hours: number
   companion: PhaseId | 0
   bond: Partial<Record<PhaseId, number>>
   filaments: [string, string][]
@@ -55,10 +56,10 @@ export interface Save {
 export const fresh = (now = Date.now()): Save => ({
   v: 1, created: now, last: now, energy: 0, total: 0, allTime: 0, tau: 0, phaseTau: 0, phase: 1, cycle: 1,
   stars: {}, choice: {}, local: {}, legacy: 0, avg: 0, log: [], firsts: [], mastery: {},
-  comet: { n: 0, next: 0, seen: 0 }, gifts: [], discount: 0, count: {},
+  comet: { n: 0, next: 0, seen: 0 }, saved: 0, gifts: [], discount: 0, count: {},
   swallowed: [], mass: 1,
   echoes: 0, echoTotal: 0, dark: [], shadow: 0, crossed: false, reflected: [], tideHold: { level: 0, until: 0, ready: 0 },
-  ascendant: [], hours: 0, companion: 0, bond: {}, filaments: [], keep: [],
+  ascendant: [], companion: 0, bond: {}, filaments: [], keep: [],
   settings: { sound: 0.7, music: 0.5, sci: false, calm: false, quality: 1, keys: false },
 })
 
@@ -104,7 +105,9 @@ export function revive(json: string): Save {
   const s = JSON.parse(json)
   if (s?.v !== 1 || typeof s.energy !== 'number' || !s.stars) throw new Error('Not a Parallax save')
   const base = fresh()
-  return { ...base, ...s, settings: { ...base.settings, ...s.settings } }
+  const { hours, ...rest } = s
+  // Saves from before all time away was kept counted some of it in hours.
+  return { ...base, ...(hours ? { saved: hours * 3600 } : {}), ...rest, settings: { ...base.settings, ...s.settings } }
 }
 
 const HEAD = 'PARALLAX1.'
