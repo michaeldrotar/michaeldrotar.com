@@ -5,7 +5,11 @@ const nextConfig = withBuilderDevTools({
   images: { domains: ['cdn.builder.io'] },
   pageExtensions: ['js', 'jsx', 'ts', 'tsx'],
   async rewrites() {
-    return [{ source: '/riftwright', destination: '/riftwright/index.html' }]
+    return [
+      { source: '/riftwright', destination: '/riftwright/index.html' },
+      { source: '/parallax', destination: '/parallax/index.html' },
+      { source: '/parallax/play', destination: '/parallax/play/index.html' },
+    ]
   },
   async redirects() {
     return [

@@ -19,6 +19,9 @@ dist
 # riftwright build
 /public/riftwright
 
+# parallax build
+/public/parallax
+
 # misc
 .DS_Store
 private
