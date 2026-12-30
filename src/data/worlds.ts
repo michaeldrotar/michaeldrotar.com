@@ -37,10 +37,11 @@ export interface World {
   }
 }
 
-const game = (name: string) => ({
-  image: `https://${name}.stayputgames.com/media/demo.jpg`,
-  video: `https://${name}.stayputgames.com/media/demo.mp4`,
-  url: `https://${name}.stayputgames.com/`,
+/** The promo that all my sites share is filed under the name of the game's repo. */
+const game = (subdomain: string, repo = subdomain) => ({
+  image: `https://media.stayputgames.workers.dev/${repo}/demo.jpg`,
+  video: `https://media.stayputgames.workers.dev/${repo}/demo.mp4`,
+  url: `https://${subdomain}.stayputgames.com/`,
 })
 
 export const WORLDS: World[] = [
@@ -68,7 +69,7 @@ export const WORLDS: World[] = [
     name: 'Bellamy’s Big Adventure',
     kind: 'Musical hide-and-seek',
     line: 'You’re a little bell on a tiny, singing planet. There’s nowhere you need to be.',
-    ...game('bellamy'),
+    ...game('bellamy', 'bellamys-big-adventure'),
     look: {
       background: '#ffd9ee',
       ink: '#46204f',
@@ -125,7 +126,7 @@ export const WORLDS: World[] = [
     name: 'Margin of Error',
     kind: 'Trick platformer and editor',
     line: 'Learn every dirty trick, then build a level for someone who trusts you.',
-    ...game('marginoferror'),
+    ...game('marginoferror', 'margin-of-error'),
     look: {
       background: '#f6efd9',
       ink: '#27405f',
