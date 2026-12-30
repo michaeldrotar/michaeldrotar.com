@@ -22,7 +22,7 @@ It needs the Node in [.nvmrc](.nvmrc). It’s built with [Astro](https://astro.b
 
 A new font also goes in [fonts.css](src/styles/fonts.css) and [licenses.txt](public/licenses.txt). A new kind of thing to catch needs an [icon](src/data/icons.ts), a [shape and a movement](src/scripts/particles.ts) and a [sound](src/scripts/sound/effects.ts).
 
-The clips load from the sites they show, so they are always the current ones.
+The clips are the same files that the sites they show play, so they are always the current ones.
 
 ## How it works
 
