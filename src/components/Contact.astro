@@ -1,0 +1,28 @@
+---
+const EMAIL = 'michaeldrotar@gmail.com'
+const LINKS = {
+  GitHub: 'https://github.com/michaeldrotar',
+  LinkedIn: 'https://www.linkedin.com/in/michaeldrotar',
+}
+---
+
+<section id="contact">
+  <div class="wrap">
+    <h2 tabindex="-1">Say hello</h2>
+    <a class="mail" href={`mailto:${EMAIL}`}>
+      {EMAIL}
+    </a>
+    <div class="row">
+      <button class="btn" data-copy={EMAIL}>
+        Copy address
+      </button>
+      {Object.entries(LINKS).map(([name, url]) => (
+        <a href={url} target="_blank" rel="noopener">
+          {name}
+          <span class="sr"> (opens in a new tab)</span>
+        </a>
+      ))}
+      <a href="/privacy">Privacy</a>
+    </div>
+  </div>
+</section>

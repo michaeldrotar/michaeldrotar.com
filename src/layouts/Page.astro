@@ -1,0 +1,55 @@
+---
+import familjen from '@fontsource-variable/familjen-grotesk/files/familjen-grotesk-latin-wght-normal.woff2?url'
+import jura from '@fontsource-variable/jura/files/jura-latin-wght-normal.woff2?url'
+import '../styles/fonts.css'
+import '../styles/page.css'
+import { pageStyle, WORLDS } from '../data/worlds'
+
+interface Props {
+  title: string
+  description?: string
+  /** False for pages that search engines should leave out. */
+  listed?: boolean
+}
+const { title, description, listed = true } = Astro.props
+const address = new URL(
+  Astro.url.pathname.replace(/(index)?\.html$/, ''),
+  Astro.site,
+)
+---
+
+<!doctype html>
+<html lang="en" style={pageStyle(WORLDS[0]!)}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    {listed && <link rel="canonical" href={address} />}
+    {!listed && <meta name="robots" content="noindex" />}
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:title" content={title} />
+    {description && <meta property="og:description" content={description} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={address} />
+    <meta property="og:image" content={new URL('/share.png', Astro.site)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Michael Drotar, front-end engineer"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    {[familjen, jura].map((font) => (
+      <link rel="preload" as="font" type="font/woff2" href={font} crossorigin />
+    ))}
+  </head>
+  <body>
+    <slot />
+    <script>
+      import '../scripts/count'
+    </script>
+  </body>
+</html>

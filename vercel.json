@@ -1,0 +1,36 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": { "deploymentEnabled": false },
+  "framework": "astro",
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "redirects": [
+    { "source": "/projects", "destination": "/", "permanent": true },
+    { "source": "/resume", "destination": "/#experience", "permanent": true },
+    {
+      "source": "/friend-play",
+      "destination": "https://www.stayputgames.com",
+      "permanent": true
+    },
+    {
+      "source": "/projects/tabby",
+      "destination": "https://www.gettabby.org/",
+      "permanent": true
+    },
+    {
+      "source": "/projects/tabby/:design(companion|focus|playground)",
+      "destination": "https://www.gettabby.org/:design",
+      "permanent": true
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/:game(parallax|riftwright|opposition)/:path*",
+      "destination": "/moved"
+    },
+    { "source": "/ingest/(.*)", "destination": "https://us.i.posthog.com/$1" }
+  ]
+}

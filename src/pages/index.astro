@@ -1,0 +1,30 @@
+---
+import Contact from '../components/Contact.astro'
+import Experience from '../components/Experience.astro'
+import Header from '../components/Header.astro'
+import Quotes from '../components/Quotes.astro'
+import Stage from '../components/Stage.astro'
+import Page from '../layouts/Page.astro'
+import '../styles/sections.css'
+---
+
+<Page
+  title="Michael Drotar, front-end engineer"
+  description="Play the games, try the tools and see the work of Michael Drotar, a front-end engineer who builds small worlds."
+>
+  <div class="site">
+    <Header />
+    <main>
+      <Stage />
+      <Experience />
+      <Quotes />
+      <Contact />
+    </main>
+    <div class="fold"></div>
+    <div class="fold"></div>
+  </div>
+</Page>
+
+<script>
+  import '../scripts/main'
+</script>

@@ -1,0 +1,52 @@
+{
+  "name": "michaeldrotar.com",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro check && astro build",
+    "preview": "astro preview",
+    "test": "astro build && playwright test",
+    "format": "prettier --write ."
+  },
+  "prettier": {
+    "semi": false,
+    "singleQuote": true,
+    "plugins": [
+      "prettier-plugin-astro"
+    ],
+    "overrides": [
+      {
+        "files": "*.astro",
+        "options": {
+          "parser": "astro"
+        }
+      }
+    ]
+  },
+  "dependencies": {
+    "@fontsource-variable/caveat": "^6.0.1",
+    "@fontsource-variable/familjen-grotesk": "^6.0.1",
+    "@fontsource-variable/fredoka": "^6.0.0",
+    "@fontsource-variable/jura": "^6.0.1",
+    "@fontsource-variable/nunito": "^6.0.1",
+    "@fontsource-variable/outfit": "^6.0.0",
+    "@fontsource/atkinson-hyperlegible": "^6.0.0",
+    "@fontsource/chakra-petch": "^6.0.1",
+    "@michaeldrotar/focus-tracker-js": "^0.3.0",
+    "astro": "^7.4.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
+    "prettier": "^3.10.3",
+    "prettier-plugin-astro": "^1.1.2",
+    "typescript": "^6.0.3"
+  }
+}

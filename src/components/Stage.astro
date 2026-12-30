@@ -1,0 +1,94 @@
+---
+import '../styles/stage.css'
+import { PAUSE, toyIcon } from '../data/icons'
+import { describe, picture, toyStyle, visitLabel, WORLDS } from '../data/worlds'
+
+const first = WORLDS[0]!
+---
+
+<div class="stage" id="work">
+  <div class="worlds">
+    {WORLDS.map((world) => (
+      <div
+        class:list={['world', { on: world === first }]}
+        data-id={world.id}
+        style={{ '--w': world.look.background, '--crop': world.look.crop }}
+        set:html={picture(world)}
+      />
+    ))}
+    {WORLDS.map(() => (
+      <div class="band" />
+    ))}
+  </div>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div class="peek" aria-hidden="true"></div>
+
+  <div class="wrap hero">
+    <h1 tabindex="-1">
+      I’m Michael Drotar, a front-end engineer who builds small worlds.
+    </h1>
+    <div class="board">
+      <ul class="names">
+        {WORLDS.map((world) => (
+          <li>
+            <button
+              class:list={{ on: world === first }}
+              data-id={world.id}
+              aria-pressed={`${world === first}`}
+              style={{
+                '--nf': world.look.font,
+                '--nw': world.look.weight,
+                '--nl': world.look.spacing,
+                '--ns': world.look.scale,
+              }}
+            >
+              <b>{world.name}</b>
+              <i />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button class="token" style={toyStyle(first)}>
+        <Fragment set:html={toyIcon(first.toy.kind)} />
+        <span class="sr">Catch the {first.toy.kind}</span>
+      </button>
+    </div>
+    <div class="info">
+      <p id="about" set:html={describe(first)} />
+      <div class="acts">
+        <a
+          class="btn"
+          id="visit"
+          href={first.url}
+          target="_blank"
+          rel="noopener"
+          aria-label={visitLabel(first)}
+        >
+          Visit the site <i>↗</i>
+        </a>
+        <button
+          class="btn line round"
+          id="auto"
+          aria-label="Pause all motion"
+          set:html={PAUSE}
+        />
+      </div>
+    </div>
+    <div class="tray">
+      <div class="slots" role="group" aria-label="Things to catch">
+        {WORLDS.map((world) => (
+          <button
+            data-id={world.id}
+            aria-current={`${world === first}`}
+            aria-label={`${world.name}: ${world.toy.kind}, not caught yet`}
+            set:html={toyIcon(world.toy.kind)}
+          />
+        ))}
+      </div>
+      <span id="hint">
+        Catch the {first.toy.kind}. There’s something in every world.
+      </span>
+    </div>
+    <p class="found sr" role="status"></p>
+  </div>
+</div>

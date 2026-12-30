@@ -1,0 +1,78 @@
+---
+import { EARLIER_JOBS, SKILLS } from '../data/resume'
+const [visitDays, radial] = EARLIER_JOBS
+---
+
+<section class="resume" id="experience">
+  <div class="wrap">
+    <div class="top">
+      <h2 tabindex="-1">Experience</h2>
+      <a class="btn" href="/resume.pdf" download="Michael Drotar Resume.pdf">
+        Download my resume
+      </a>
+    </div>
+
+    <div class="win">
+      <h3>Senior Front-end Engineer, Growth</h3>
+      <p>Flowcode, 2022 – 2023</p>
+      <div class="ten">
+        <b>$10M</b>
+        <p>in annual recurring revenue from 20,000 new paying customers.</p>
+      </div>
+      <p class="how">
+        I rebuilt Flowcode’s pricing system to support multiple plans, user
+        cohorts and pricing tests.
+      </p>
+      <ul class="proof">
+        <li>
+          <b>10% more monthly recurring revenue</b>, for 12 months in a row.
+        </li>
+        <li>
+          <b>Over 50 A/B tests in one quarter</b> with 2 engineers, leading to
+          10% more signups.
+        </li>
+        <li>
+          <b>4 internal promotions</b> among the people I mentored, from interns
+          to senior team members.
+        </li>
+      </ul>
+    </div>
+
+    <div class="before">
+      {[visitDays!, radial!].map((job) => (
+        <div>
+          <div class="job">
+            <h3>{job.title}</h3>
+            <p>
+              {job.company}, {job.years}
+            </p>
+            <ul>
+              {job.points.map((point) => (
+                <li>{point}</li>
+              ))}
+            </ul>
+          </div>
+          {job === radial && (
+            <div class="job school">
+              <h3>B.S. Software Engineering</h3>
+              <p>University of Advancing Technology, 2008</p>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+
+    <div class="kit">
+      {Object.entries(SKILLS).map(([area, skills]) => (
+        <div>
+          <h3>{area}</h3>
+          <ul>
+            {skills.split(', ').map((skill) => (
+              <li>{skill}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>

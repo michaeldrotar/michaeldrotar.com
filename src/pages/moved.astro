@@ -1,0 +1,75 @@
+---
+// The games used to be at /parallax, /riftwright and /opposition here. vercel.json
+// answers those addresses with this page, so it can't tell where it is until it runs.
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <!-- The games only accept saves that say they come from here. -->
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>This game has moved</title>
+    <style is:inline>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #0a0b1c;
+        color: #fff;
+        font:
+          18px/1.5 system-ui,
+          sans-serif;
+        text-align: center;
+      }
+      a {
+        color: #ffb93b;
+      }
+    </style>
+  </head>
+  <body>
+    <p>
+      This game has moved to
+      <a id="link" href="https://www.stayputgames.com">
+        stayputgames.com
+      </a>
+      .
+    </p>
+    <script is:inline>
+      // Browsers keep saves per address, so the link carries the ones that are still
+      // here. The game puts them in place, in its src/moved.ts. None are deleted.
+      ;(() => {
+        const [, game, rest] = location.pathname.match(/^\/([a-z]+)(.*)$/)
+        const isSave = (key) =>
+          new RegExp(`^${game}\\b`).test(key) &&
+          !key.endsWith(':bak') && // a backup copy
+          !key.endsWith('.window') // which window is playing
+
+        let hash = location.hash
+        try {
+          const saves = Object.entries(localStorage).filter(([key]) =>
+            isSave(key),
+          )
+          if (saves.length) {
+            const bytes = new TextEncoder().encode(
+              JSON.stringify(Object.fromEntries(saves)),
+            )
+            const text = Array.from(bytes, (byte) => String.fromCharCode(byte))
+            hash = `#moved=${btoa(text.join(''))}`
+          }
+        } catch {
+          // A browser that blocks storage has no saves to bring.
+        }
+
+        const address = `https://${game}.stayputgames.com${rest}`
+        const link = document.querySelector('#link')
+        link.textContent = address
+        link.href = address + location.search + hash
+        location.replace(link.href)
+      })()
+    </script>
+  </body>
+</html>

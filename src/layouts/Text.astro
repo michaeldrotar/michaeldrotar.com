@@ -1,0 +1,23 @@
+---
+import Logo from '../components/Logo.astro'
+import Page from './Page.astro'
+import '../styles/text.css'
+
+interface Props {
+  title: string
+  description?: string
+  listed?: boolean
+}
+const { title, ...rest } = Astro.props
+---
+
+<Page title={`${title} · Michael Drotar`} {...rest}>
+  <main>
+    <a class="brand" href="/">
+      <Logo />
+      Michael Drotar
+    </a>
+    <h1>{title}</h1>
+    <slot />
+  </main>
+</Page>

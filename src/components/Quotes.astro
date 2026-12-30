@@ -1,0 +1,24 @@
+---
+import { QUOTES } from '../data/quotes'
+---
+
+<section id="people">
+  <div class="wrap">
+    <h2>What I’m like to work with</h2>
+    <ul class="chat">
+      {QUOTES.map(({ name, role, said }, i) => (
+        <li style={{ '--i': i }}>
+          <Fragment set:html={said} />
+          <cite>
+            <b>{name}</b>, {role}
+          </cite>
+        </li>
+      ))}
+      <li class="you" style={{ '--i': QUOTES.length }} aria-hidden="true">
+        {[5, 6, 7].map((i) => (
+          <i style={{ '--i': i }} />
+        ))}
+      </li>
+    </ul>
+  </div>
+</section>
