@@ -8,11 +8,9 @@ export interface World {
   kind: string
   line: string
   url: string
-  video?: string
-  /** The video's poster, or the whole picture where there is no video. */
+  video: string
+  /** What shows until the video plays. */
   image?: string
-  /** The image without its animation. */
-  stillImage?: string
   /** The video holds here instead of looping, in seconds. */
   stopAt?: number
   look: {
@@ -193,9 +191,9 @@ export const WORLDS: World[] = [
     name: 'Proper Focus',
     kind: 'Accessibility library',
     line: 'Makes keyboard focus easy to follow, by moving it smoothly from place to place.',
-    url: 'https://focus-tracker.michaeldrotar.com/',
-    image: '/proper-focus.svg',
-    stillImage: '/proper-focus-still.svg',
+    url: 'https://properfocus.michaeldrotar.com/',
+    video: 'https://properfocus.michaeldrotar.com/media/proper-focus.mp4',
+    image: 'https://properfocus.michaeldrotar.com/media/proper-focus.jpg',
     look: {
       background: '#14161a',
       ink: '#ffffff',
@@ -234,8 +232,6 @@ export const describe = ({ kind, line }: World) => `<b>${kind}.</b> ${line}`
 export const visitLabel = ({ name }: World) =>
   `Visit the site: ${name} (opens in a new tab)`
 
-/** A world's clip or picture. Everything it shows is also said in words. */
-export const picture = (world: World, moving = true) =>
-  world.video
-    ? `<video src="${world.video}" ${world.stopAt ? `data-stop="${world.stopAt}"` : `poster="${world.image}"`} muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>`
-    : `<img src="${moving ? world.image : world.stillImage}" alt="">`
+/** A world's clip. Everything it shows is also said in words. */
+export const picture = (world: World) =>
+  `<video src="${world.video}" ${world.stopAt ? `data-stop="${world.stopAt}"` : `poster="${world.image}"`} muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>`

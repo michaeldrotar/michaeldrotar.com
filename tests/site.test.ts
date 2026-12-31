@@ -13,7 +13,9 @@ const world = (page: Page, text: string) =>
 
 test.beforeEach(async ({ context }) => {
   // The clips come from the live sites, and nothing here depends on them.
-  await context.route(/stayputgames|gettabby/, (route) => route.abort())
+  await context.route(/stayputgames|gettabby|properfocus/, (route) =>
+    route.abort(),
+  )
 })
 
 test.describe('with motion', () => {

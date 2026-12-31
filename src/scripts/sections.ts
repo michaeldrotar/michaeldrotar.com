@@ -1,4 +1,4 @@
-import { focusTracker } from '@michaeldrotar/focus-tracker-js'
+import { properFocus } from 'proper-focus'
 import { $, $$, CALM } from './dom'
 
 const header = $('header')
@@ -89,10 +89,11 @@ export function startSections() {
   markPlace()
   revealQuotes()
 
-  focusTracker.register(document.body, {
+  properFocus.register(document.body, {
     color: 'var(--hot)',
     thickness: 4,
     offset: 4,
   })
-  focusTracker.register($('.resume'), { color: 'var(--bg)' })
+  properFocus.register($('.resume'), { color: 'var(--bg)' })
+  properFocus.start()
 }

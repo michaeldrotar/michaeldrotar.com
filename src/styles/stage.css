@@ -24,7 +24,7 @@
   visibility: visible;
   z-index: 1;
 }
-.world :is(video, img) {
+.world video {
   position: absolute;
   right: -13%;
   top: 0;
@@ -65,7 +65,7 @@
 }
 
 /* Tabby and Stay Put Games show their whole window, not a crop. */
-.world[data-id='tabby'] :is(video, img) {
+.world[data-id='tabby'] video {
   left: 57%;
   right: auto;
   width: 62%;
@@ -82,20 +82,20 @@
   mask: linear-gradient(#0000, #000 12%);
 }
 /* Their brightest parts are behind the names. */
-.world[data-id='focus'] img {
+.world[data-id='focus'] video {
   opacity: 0.72;
 }
 .world[data-id='duel'] video {
   opacity: 0.77;
 }
 @media (max-width: 760px) {
-  .world[data-id='focus'] img {
+  .world[data-id='focus'] video {
     opacity: 0.22;
   }
   .world[data-id='duel'] video {
     opacity: 0.35;
   }
-  .world[data-id='tabby'] :is(video, img) {
+  .world[data-id='tabby'] video {
     left: 52%;
     width: 110%;
     opacity: 0.35;
@@ -314,7 +314,7 @@
   background: var(--pc);
   visibility: hidden;
 }
-.peek :is(video, img) {
+.peek video {
   width: 100%;
   height: 100%;
   object-fit: cover;
