@@ -37,8 +37,11 @@ export interface World {
   }
 }
 
-/** The promo that all my sites share is filed under the name of the game's repo. */
-const game = (subdomain: string, repo = subdomain) => ({
+/**
+ * The promo that all my sites share is filed under the name of the game's repo.
+ * The address is the same name without the dashes, unless it says otherwise.
+ */
+const game = (repo: string, subdomain = repo.replaceAll('-', '')) => ({
   image: `https://media.stayputgames.workers.dev/${repo}/demo.jpg`,
   video: `https://media.stayputgames.workers.dev/${repo}/demo.mp4`,
   url: `https://${subdomain}.stayputgames.com/`,
@@ -46,11 +49,11 @@ const game = (subdomain: string, repo = subdomain) => ({
 
 export const WORLDS: World[] = [
   {
-    id: 'parallax',
-    name: 'Parallax',
+    id: 'ascension',
+    name: 'Parallax Ascension',
     kind: 'Idle game',
     line: 'Starts as a paddle and a ball in the dark, and travels deep into a rich, vibrant universe.',
-    ...game('parallax'),
+    ...game('parallax-ascension'),
     look: {
       background: '#0a0b1c',
       ink: '#ffffff',
@@ -69,7 +72,7 @@ export const WORLDS: World[] = [
     name: 'Bellamy’s Big Adventure',
     kind: 'Musical hide-and-seek',
     line: 'You’re a little bell on a tiny, singing planet. There’s nowhere you need to be.',
-    ...game('bellamy', 'bellamys-big-adventure'),
+    ...game('bellamys-big-adventure', 'bellamy'),
     look: {
       background: '#ffd9ee',
       ink: '#46204f',
@@ -103,15 +106,15 @@ export const WORLDS: World[] = [
     toy: { kind: 'bolt', right: '12%', line: 3 },
   },
   {
-    id: 'opposition',
-    name: 'Opposition',
-    kind: 'Online paddle duel',
+    id: 'duel',
+    name: 'Parallax Duel',
+    kind: 'Online paddle game',
     line: 'A twist on an old classic. A minute to learn, and real mastery to win.',
-    ...game('opposition'),
+    ...game('parallax-duel'),
     look: {
       background: '#04171d',
       ink: '#eafcff',
-      accent: '#ff6a5c',
+      accent: '#ed7900',
       font: "'Outfit Variable'",
       weight: 300,
       spacing: '0',
@@ -122,11 +125,11 @@ export const WORLDS: World[] = [
     toy: { kind: 'comet', right: '26%', line: 2 },
   },
   {
-    id: 'margin',
-    name: 'Margin of Error',
+    id: 'nope',
+    name: 'Book of Nope',
     kind: 'Trick platformer and editor',
     line: 'Learn every dirty trick, then build a level for someone who trusts you.',
-    ...game('marginoferror', 'margin-of-error'),
+    ...game('book-of-nope'),
     look: {
       background: '#f6efd9',
       ink: '#27405f',
@@ -184,22 +187,22 @@ export const WORLDS: World[] = [
   },
   {
     id: 'focus',
-    name: 'Focus Tracker',
+    name: 'Proper Focus',
     kind: 'Accessibility library',
     line: 'Makes keyboard focus easy to follow, by moving it smoothly from place to place.',
     url: 'https://focus-tracker.michaeldrotar.com/',
-    image: '/focus-tracker.svg',
-    stillImage: '/focus-tracker-still.svg',
+    image: '/proper-focus.svg',
+    stillImage: '/proper-focus-still.svg',
     look: {
-      background: '#0c5c63',
+      background: '#14161a',
       ink: '#ffffff',
-      accent: '#ffd23f',
+      accent: '#f0452d',
       font: "'Atkinson Hyperlegible'",
       weight: 700,
       spacing: '-.01em',
       scale: 0.98,
       crop: '50% 50%',
-      soft: '88%',
+      soft: '74%',
     },
     toy: { kind: 'ring', right: '16%', line: 2 },
   },
