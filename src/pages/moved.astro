@@ -58,7 +58,9 @@
               JSON.stringify(Object.fromEntries(saves)),
             )
             const text = Array.from(bytes, (byte) => String.fromCharCode(byte))
-            hash = `#moved=${btoa(text.join(''))}`
+            const saved = `#moved=${btoa(text.join(''))}`
+            // Riftwright can't read saves that have the link's own end after them.
+            hash = game === 'riftwright' ? saved : saved + hash
           }
         } catch {
           // A browser that blocks storage has no saves to bring.

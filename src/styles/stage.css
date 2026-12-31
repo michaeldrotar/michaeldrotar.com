@@ -81,7 +81,20 @@
   -webkit-mask: linear-gradient(#0000, #000 12%);
   mask: linear-gradient(#0000, #000 12%);
 }
+/* Their brightest parts are behind the names. */
+.world[data-id='focus'] img {
+  opacity: 0.72;
+}
+.world[data-id='duel'] video {
+  opacity: 0.77;
+}
 @media (max-width: 760px) {
+  .world[data-id='focus'] img {
+    opacity: 0.22;
+  }
+  .world[data-id='duel'] video {
+    opacity: 0.35;
+  }
   .world[data-id='tabby'] :is(video, img) {
     left: 52%;
     width: 110%;

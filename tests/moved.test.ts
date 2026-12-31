@@ -36,11 +36,12 @@ for (const game of ['parallax', 'riftwright', 'opposition'])
         [`${game}s`]: 'another game',
       },
     )
-    await page.goto(`${OLD}/${game}`)
+    await page.goto(`${OLD}/${game}#b`)
     await expect(page).toHaveURL(/#moved=/)
     expect(new URL(page.url()).origin).toBe(`https://${game}.stayputgames.com`)
     // The games only trust saves that come from the old address.
     expect(await page.evaluate(() => document.referrer)).toBe(`${OLD}/`)
-    const sent = Buffer.from(page.url().split('#moved=')[1]!, 'base64')
-    expect(JSON.parse(sent.toString())).toEqual(saves)
+    const [sent, end] = page.url().split('#moved=')[1]!.split('#')
+    expect(JSON.parse(Buffer.from(sent!, 'base64').toString())).toEqual(saves)
+    expect(end).toBe(game === 'riftwright' ? undefined : 'b')
   })

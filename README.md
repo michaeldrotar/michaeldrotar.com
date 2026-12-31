@@ -26,20 +26,22 @@ The clips are the same files that the sites they show play, so they are always t
 
 ## How it works
 
-| Part                                                                        | What it does                                                                               |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| [slideshow.ts](src/scripts/slideshow.ts)                                    | Knows which world is open, and goes to the next one until someone picks                    |
-| [wipe.ts](src/scripts/wipe.ts)                                              | Changes the whole page behind a circle or the logo’s ribbon, with a view transition        |
-| [names.ts](src/scripts/names.ts)                                            | Shows a glimpse of the world whose name is pointed at                                      |
-| [toys.ts](src/scripts/toys.ts) and [particles.ts](src/scripts/particles.ts) | Catching, poking and drawing                                                               |
-| [sound](src/scripts/sound)                                                  | Makes every sound and the music in the browser. Off until someone turns it on              |
-| [sections.ts](src/scripts/sections.ts)                                      | The header, the quotes and [Focus Tracker](https://github.com/michaeldrotar/focus-tracker) |
+| Part                                                                        | What it does                                                                              |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| [slideshow.ts](src/scripts/slideshow.ts)                                    | Knows which world is open, and goes to the next one until someone picks                   |
+| [wipe.ts](src/scripts/wipe.ts)                                              | Changes the whole page behind a circle or the logo’s ribbon, with a view transition       |
+| [names.ts](src/scripts/names.ts)                                            | Shows a glimpse of the world whose name is pointed at                                     |
+| [toys.ts](src/scripts/toys.ts) and [particles.ts](src/scripts/particles.ts) | Catching, poking and drawing                                                              |
+| [sound](src/scripts/sound)                                                  | Makes every sound and the music in the browser. Off until someone turns it on             |
+| [sections.ts](src/scripts/sections.ts)                                      | The header, the quotes and [Proper Focus](https://github.com/michaeldrotar/focus-tracker) |
 
 Everything works with a mouse, touch, keys and a controller. The arrows change worlds, Space pauses everything that moves, and M turns the sound on. With reduced motion, nothing moves until someone presses play.
 
 ## Old addresses
 
-[vercel.json](vercel.json) sends the addresses of the site before this one to where things are now. Parallax, Riftwright and Opposition used to be here, and browsers keep saves per address, so [moved.astro](src/pages/moved.astro) passes a player’s saves on to the game’s own site. The game takes them in its `src/moved.ts`.
+[vercel.json](vercel.json) sends the addresses of the site before this one to where things are now. Parallax Ascension, Parallax Duel and Riftwright used to be here, the first two as `/parallax` and `/opposition`. Browsers keep saves per address, so [moved.astro](src/pages/moved.astro) passes a player’s saves on to the game’s own site. The game takes them in its `src/moved.ts`.
+
+Parallax Ascension and Parallax Duel have moved again since. Their saves still go to `parallax.stayputgames.com` and `opposition.stayputgames.com` first, because a player may have newer ones there, and those addresses send the player on.
 
 ## Count visits
 
