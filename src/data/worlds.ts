@@ -37,23 +37,16 @@ export interface World {
   }
 }
 
-/**
- * The promo that all my sites share is filed under the name of the game's repo.
- * The address is the same name without the dashes, unless it says otherwise.
- */
-const game = (repo: string, subdomain = repo.replaceAll('-', '')) => ({
-  image: `https://media.stayputgames.workers.dev/${repo}/demo.jpg`,
-  video: `https://media.stayputgames.workers.dev/${repo}/demo.mp4`,
-  url: `https://${subdomain}.stayputgames.com/`,
-})
-
+/** Each game's promo is the one that all my sites share. Its addresses are written in full, because publishing adds their versions. */
 export const WORLDS: World[] = [
   {
     id: 'ascension',
     name: 'Parallax Ascension',
     kind: 'Idle game',
     line: 'Starts as a paddle and a ball in the dark, and travels deep into a rich, vibrant universe.',
-    ...game('parallax-ascension'),
+    url: 'https://parallaxascension.stayputgames.com/',
+    video: 'https://media.stayputgames.workers.dev/parallax-ascension/demo.mp4',
+    image: 'https://media.stayputgames.workers.dev/parallax-ascension/demo.jpg',
     look: {
       background: '#0a0b1c',
       ink: '#ffffff',
@@ -72,7 +65,11 @@ export const WORLDS: World[] = [
     name: 'Bellamy’s Big Adventure',
     kind: 'Musical hide-and-seek',
     line: 'You’re a little bell on a tiny, singing planet. There’s nowhere you need to be.',
-    ...game('bellamys-big-adventure', 'bellamy'),
+    url: 'https://bellamy.stayputgames.com/',
+    video:
+      'https://media.stayputgames.workers.dev/bellamys-big-adventure/demo.mp4',
+    image:
+      'https://media.stayputgames.workers.dev/bellamys-big-adventure/demo.jpg',
     look: {
       background: '#ffd9ee',
       ink: '#46204f',
@@ -91,7 +88,9 @@ export const WORLDS: World[] = [
     name: 'Riftwright',
     kind: 'Mech builder',
     line: 'The aliens have an army. You have a garage.',
-    ...game('riftwright'),
+    url: 'https://riftwright.stayputgames.com/',
+    video: 'https://media.stayputgames.workers.dev/riftwright/demo.mp4',
+    image: 'https://media.stayputgames.workers.dev/riftwright/demo.jpg',
     look: {
       background: '#2b1b4d',
       ink: '#ffffff',
@@ -110,7 +109,9 @@ export const WORLDS: World[] = [
     name: 'Parallax Duel',
     kind: 'Online paddle game',
     line: 'A twist on an old classic. A minute to learn, and real mastery to win.',
-    ...game('parallax-duel'),
+    url: 'https://parallaxduel.stayputgames.com/',
+    video: 'https://media.stayputgames.workers.dev/parallax-duel/demo.mp4',
+    image: 'https://media.stayputgames.workers.dev/parallax-duel/demo.jpg',
     look: {
       background: '#04171d',
       ink: '#eafcff',
@@ -129,7 +130,9 @@ export const WORLDS: World[] = [
     name: 'Book of Nope',
     kind: 'Trick platformer and editor',
     line: 'Learn every dirty trick, then build a level for someone who trusts you.',
-    ...game('book-of-nope'),
+    url: 'https://bookofnope.stayputgames.com/',
+    video: 'https://media.stayputgames.workers.dev/book-of-nope/demo.mp4',
+    image: 'https://media.stayputgames.workers.dev/book-of-nope/demo.jpg',
     look: {
       background: '#f6efd9',
       ink: '#27405f',
