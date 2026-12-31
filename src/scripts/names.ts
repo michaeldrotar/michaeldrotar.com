@@ -1,6 +1,6 @@
+import { picture } from '../data/worlds'
 import { $, CALM, setStyle } from './dom'
 import {
-  clipHtml,
   current,
   enter,
   holdWhile,
@@ -44,7 +44,7 @@ function peek(event: PointerEvent) {
   if (!peeking) Object.assign(spot, { x: spot.toX, y: spot.toY })
   peeking = world.id
   setStyle(glass, { '--pc': world.look.accent })
-  glass.innerHTML = clipHtml(world)
+  glass.innerHTML = picture(world)
   playClip(glass.querySelector('video'))
   spot.scale = Math.min(spot.scale, 0.55)
 }

@@ -2,7 +2,6 @@ import { PAUSE, PLAY } from '../data/icons'
 import {
   describe,
   pageStyle,
-  picture,
   visitLabel,
   WORLDS,
   type World,
@@ -131,10 +130,6 @@ export function setMoving(on: boolean) {
   site.classList.toggle('still', !on)
   pauseButton.innerHTML = on ? PAUSE : PLAY
   pauseButton.ariaLabel = on ? 'Pause all motion' : 'Play all motion'
-  for (const image of $$<HTMLImageElement>('.world img', stage)) {
-    const { image: animated, stillImage } = worldOf(image.parentElement!)
-    image.src = (on ? animated : stillImage)!
-  }
   if (!on) {
     for (const video of $$<HTMLVideoElement>('video', stage)) video.pause()
     return
@@ -145,7 +140,6 @@ export function setMoving(on: boolean) {
 }
 
 export const toggleMoving = () => setMoving(!moving)
-export const clipHtml = (world: World) => picture(world, moving)
 
 /** Stays a moment longer, so that a catch can be enjoyed. */
 export function linger() {
